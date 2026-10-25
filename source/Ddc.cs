@@ -39,6 +39,7 @@ namespace MonitorShade
         public int X, Y, Width, Height, PhysicalIndex;
         public bool Primary, Supported, Verified;
         public uint Current, Maximum;
+        public int BeforeChangePercent = -1;
         public float PeakNits, FullFrameNits;
         public bool Hdr;
         [XmlIgnore] public int Percent { get { return DdcMath.Percent(Current, Maximum); } }
@@ -50,13 +51,14 @@ namespace MonitorShade
         public DdcChange[] Changes = new DdcChange[0];
         public bool Capabilities;
     }
-    public sealed class DdcChange { public string Id = ""; public int Percent; }
+    public sealed class DdcChange { public string Id = ""; public int Percent; public bool IdleDim, IdleRestore; }
     public sealed class DdcResponse { public DdcMonitor[] Monitors = new DdcMonitor[0]; public string Error = ""; }
     internal static class DdcMath
     {
         internal static int Percent(uint current, uint maximum) { return maximum == 0 ? 0 : (int)Math.Round(Math.Min(current, maximum) * 100.0 / maximum); }
         internal static uint Raw(int percent, uint maximum) { return (uint)Math.Round(Math.Max(0, Math.Min(100, percent)) * (double)maximum / 100); }
         internal static bool Valid(uint current, uint maximum) { return maximum > 0 && maximum <= 65535 && current <= maximum; }
+        internal static uint Target(DdcChange change, uint current, uint maximum) { uint target = Raw(change.Percent, maximum); return change.IdleDim ? Math.Min(current, target) : target; }
     }
 
     internal static class DdcWorker
@@ -71,8 +73,21 @@ namespace MonitorShade
         }
         internal static DdcResponse Execute(DdcRequest request)
         {
+            if (request.Action != "set") return ExecuteCore(request);
+            using (var gate = new Mutex(false, @"Local\MonitorShade.DdcRecoveryWrite.v1")) {
+                bool owned = false;
+                try {
+                    try { owned = gate.WaitOne(10000); } catch (AbandonedMutexException) { owned = true; }
+                    if (!owned) throw new TimeoutException("A previous brightness write is still finishing.");
+                    return ExecuteCore(request);
+                } finally { if (owned) gate.ReleaseMutex(); }
+            }
+        }
+        private static DdcResponse ExecuteCore(DdcRequest request)
+        {
             if (request.Action != "scan" && request.Action != "set") throw new ArgumentException("Unknown DDC operation");
-            if (request.Action == "set" && (request.Changes == null || request.Changes.Length == 0 || request.Changes.Any(c => c == null || string.IsNullOrEmpty(c.Id) || c.Percent < 0 || c.Percent > 100))) throw new ArgumentException("Invalid brightness request");
+            if (request.Action == "set" && (request.Changes == null || request.Changes.Length == 0 || request.Changes.Any(c => c == null || string.IsNullOrEmpty(c.Id) || c.Percent < 0 || c.Percent > 100 || (c.IdleDim && c.IdleRestore)))) throw new ArgumentException("Invalid brightness request");
+            var recovery = new IdleRecovery(IdleRecovery.DefaultDirectory);
             List<DdcMonitor> result = new List<DdcMonitor>();
             var luminance = DxgiLuminance.Read();
             DdcNative.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr monitor, IntPtr dc, ref DdcNative.RECT bounds, IntPtr context)
@@ -109,7 +124,10 @@ namespace MonitorShade
                             if (!item.Supported) item.Status = "읽기를 확인하지 못해 밝기를 변경하지 않았습니다.";
                             else
                             {
-                                uint desired = DdcMath.Raw(change.Percent, maximum);
+                              try {
+                                int original;
+                                uint desired = recovery.Prepare(change, current, maximum, out original);
+                                item.BeforeChangePercent = original;
                                 if (desired == current) { item.Verified = true; item.Status = "현재 밝기와 같습니다."; }
                                 // Brightness (0x10) is the only writable VCP code in this program.
                                 else if (!DdcNative.SetVCPFeature(physical[index].Handle, 0x10, desired)) item.Status = "밝기 쓰기 실패 · 모니터 상태를 확인하세요.";
@@ -124,6 +142,9 @@ namespace MonitorShade
                                     }
                                     item.Status = item.Verified ? "밝기 적용 및 읽기 확인 완료" : reread ? "요청한 값이 적용되지 않았습니다 · HDR/화면 모드 확인" : "쓰기 전송 후 읽기 확인 실패 · 새로고침하세요.";
                                 }
+                                if (item.Verified) recovery.Confirm(change);
+                              }
+                              catch (Exception e) { item.Verified = false; item.Status = "밝기 복원 기록 처리 실패: " + e.Message; }
                             }
                         }
                         if (request.Capabilities)

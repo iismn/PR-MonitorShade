@@ -255,6 +255,7 @@
     ['Brightness','밝기 동기화','함께 조절 동시 sync','BrightnessSync'],
     ['Protection','감시할 모니터','화면 보호 화면보호기 검은 화면 OLED 대상','displayChoices'],
     ['Protection','자동 감시','항상 감시 자동 시작 켜기 끄기 automatic monitoring protection','WatchEnabled'],
+    ['Protection','입력이 없으면 밝기 10%','마우스 키보드 유휴 자동 밝기 감소 idle dim brightness input','IdleDimEnabled'],
     ['Protection','대기 시간','초 분 시간 타이머 delay','Amount'],
     ['Protection','움직이는 배경화면','Lively 배경 무시','IgnoreWallpaper'],
     ['Protection','강제 검은 화면','F9 F10 가리기','ManualEnabled'],

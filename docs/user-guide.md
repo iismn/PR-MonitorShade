@@ -2,9 +2,9 @@
 
 MonitorShade는 Windows용 모니터 관리 프로그램입니다. 화면 보호, DDC/CI 밝기 조절, 창 배치 기능을 제공합니다.
 
-현재 소스 버전: **1.18.5** · 공개 릴리즈: **1.18.5**
+현재 소스 버전: **1.18.9** · 공개 릴리즈: **1.18.9**
 
-[MonitorShade.exe 다운로드](https://github.com/iismn/MonitorShade/releases/download/v1.18.5/MonitorShade.exe) · [릴리즈 정보](https://github.com/iismn/MonitorShade/releases/tag/v1.18.5)
+[MonitorShade.exe 다운로드](https://github.com/iismn/MonitorShade/releases/download/v1.18.9/MonitorShade.exe) · [릴리즈 정보](https://github.com/iismn/MonitorShade/releases/tag/v1.18.9)
 
 ## 실행 조건
 
@@ -146,3 +146,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test.ps1 -IncludeUi
 - [글꼴 출처 및 라이선스](../source/fonts/README.md)
 - [WebView2 고지](../source/licenses)
 - [문제 보고](https://github.com/iismn/MonitorShade/issues)
+
+## 입력이 없을 때 밝기 낮추기
+
+**화면 보호 → 입력이 없으면 밝기 10%**를 켜세요. 자동 감시가 켜져 있어야 합니다. 기본 대기 시간은 60초이며 초 단위로 변경할 수 있습니다. 화면 보호에서 선택한 모니터만 대상으로 합니다.
+
+마우스 이동·클릭·휠은 해당 모니터의 입력으로, 키보드는 활성 창이 있는 모니터의 입력으로 처리합니다. 입력이 돌아오면 해당 모니터를 원래 밝기로 한 번에 복원합니다. 단계별 페이드를 사용하지 않으며, 실제 반영에는 모니터의 DDC/CI 응답 시간이 걸립니다. 현재 밝기가 10% 이하이면 높이지 않습니다.
+
+밝기 동기화를 켜면 선택한 모니터를 더 밝은 원래 값으로 맞춥니다. 직접 밝기를 조절하면 자동 복원보다 우선하며, 동기화된 모니터에 같은 값을 요청합니다. 임시로 낮춘 10%는 원래 밝기로 사용하지 않습니다. 옵션 해제·정상 종료 시 복원하며, 연결이 끊긴 모니터는 같은 장치가 재연결되면 복원합니다.
+
+10%로 낮추기 전에 원래 밝기를 저장합니다. Windows 재시작이나 강제 종료 후에도 앱이 실행되면 같은 모니터의 밝기를 복원합니다. **일반 → 로그인 시 자동 실행**이 켜져 있으면 로그인할 때 복원이 시작됩니다. 모니터가 늦게 연결되면 인식된 뒤 복원합니다. 이전 버전에서 이미 10%로 남은 밝기는 원래 값이 저장되어 있지 않으므로 한 번 직접 맞춰 주세요.
+
+입력 내용은 수집하거나 저장하지 않습니다. 모니터별 마지막 입력 시각만 메모리에서 관리합니다.

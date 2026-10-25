@@ -206,6 +206,7 @@ namespace MonitorShade
             if (!preview) { IntPtr messageWindow = Handle; SetLayoutHook(); manualShade.Register(); }
             if (!preview) BeginInvoke(new Action(async delegate { await brightnessPage.Refresh(false); }));
             InitializeProtection();
+            InitializeIdleProtection(preferences);
             if (startupPending)
             {
                 IntPtr window = Handle; // Hidden message window for tray, hotkey and startup retry timer.
@@ -526,6 +527,7 @@ namespace MonitorShade
             CancelAutomaticStart();
             protectionTimer.Stop();
             SetWatchIntent(false);
+            ApplyIdleProtection();
             reconnectTimer.Stop();
             displayRecovery.Stop();
             if (manualShade != null) manualShade.Controller.Clear();
@@ -591,6 +593,7 @@ namespace MonitorShade
             try
             {
                 RefreshDisplays();
+                ApplyIdleProtection();
                 if (!displayRecovery.Enabled) return;
                 watcher.Suspend(SystemSuspended);
                 displayRecovery.Refresh(displaySelection.Resolve(connectedDisplays));
@@ -649,9 +652,22 @@ namespace MonitorShade
             if (m.Msg == 0x031E && IsHandleCreated) ApplyTheme(null);
             base.WndProc(ref m);
         }
-        protected override void OnFormClosing(FormClosingEventArgs e) { if (protectionTimer.Enabled) CommitProtectionChanges(); if (!preview && !exiting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); return; } base.OnFormClosing(e); }
-        private void ExitApplication() { exiting = true; Close(); }
-        internal void AllowSystemExit() { exiting = true; }
+        private bool exitRestoreComplete, exitRestorePending;
+        protected override void OnFormClosing(FormClosingEventArgs e) {
+            if (protectionTimer.Enabled) CommitProtectionChanges();
+            if (!preview && !exiting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); return; }
+            if (!preview && !exitRestoreComplete) { e.Cancel = true; ExitApplication(); return; }
+            base.OnFormClosing(e);
+        }
+        private async void ExitApplication() {
+            if (exitRestorePending) return;
+            exiting = true; exitRestorePending = true;
+            try { await brightnessPage.RestoreIdleBeforeExit(); }
+            finally { exitRestoreComplete = true; BeginInvoke(new Action(delegate { if (!IsDisposed) Close(); })); }
+        }
+        // Windows shutdown must not wait for a slow DDC driver. Each dim already
+        // has a durable recovery record; the next app launch completes restoration.
+        internal void AllowSystemExit() { exiting = true; exitRestoreComplete = true; }
         protected override void Dispose(bool disposing)
         {
             if (IsDisposed) return;

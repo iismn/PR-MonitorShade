@@ -86,7 +86,6 @@
   "설정은 EXE 옆의 MonitorShade.settings.xml에 보관합니다. 화면 비교는 메모리에서 처리하며 저장하거나 전송하지 않습니다. 잠금·화면보호기·절전 중에는 조용히 대기합니다. 직접 일시정지한 경우에는 자동으로 감시를 재개하지 않습니다.": "Settings are stored in MonitorShade.settings.xml beside the EXE. Screen comparisons stay in memory; images are not saved or sent. Monitoring waits during lock, screen saver, or sleep. A manual pause is not resumed automatically.",
   "화면 공유에는 검은 오버레이 대신 뒤쪽 내용이 보일 수 있습니다. DRM 영상·독점 전체 화면·보안 화면은 변화 감지가 제한될 수 있습니다.": "Screen sharing may show the content behind the black overlay. Change detection may not work with DRM video, exclusive full-screen apps, or secure desktops.",
   "아침 9시의 흰색·살구빛, 낮의 옅은 세이지, 저녁의 올리브색으로 색상이 이어집니다. 일반에서 고정 색상도 선택할 수 있습니다.": "Colors change with the time of day: white and peach at 09:00, pale sage during the day, and olive in the evening. Choose a fixed palette in General.",
-  "설정 화면은 Chromium 기반 WebView2가 그립니다. 한글은 내장 Pretendard, 숫자는 Manrope를 사용합니다. Windows DWM Acrylic이 창 뒤를 실시간으로 흐리게 처리하며, 배경 캡처용 보조 창은 만들지 않습니다.": "The settings UI uses Chromium-based WebView2 with embedded Pretendard and Manrope fonts. Windows DWM Acrylic blurs the area behind the window in real time, without a background-capture helper window.",
   "Windows 11 22H2 이상에서 시스템 투명도 효과가 켜져 있어야 Acrylic이 적용됩니다. 지원되지 않거나 고대비 모드이면 단색 배경으로 표시합니다. WebView2 Runtime이 필요하며 실행 중인 버전은 Microsoft Edge와 함께 관리됩니다.": "Acrylic requires Windows 11 22H2 or later with system transparency enabled. Unsupported systems and high-contrast mode use a solid background. WebView2 Runtime is required and is managed with Microsoft Edge.",
   "시간에 따라 자동": "Automatic",
   "아침 · 09:00": "Morning · 09:00",
@@ -248,5 +247,16 @@
   "창 배치 · 크기 조절": "Window layout and resizing",
   "단축키 사용": "Enable shortcuts",
   "창 배치 단축키": "Window layout shortcuts",
-  "저장을 누르면 단축키를 저장합니다.": "Click Save to apply the shortcuts."
+  "저장을 누르면 단축키를 저장합니다.": "Click Save to apply the shortcuts.",
+  "입력이 없으면 밝기 10%": "Dim to 10% when idle",
+  "밝기 감소 대기 시간": "Dim after",
+  "대기 시간은 1~86400초로 입력하세요.": "Enter a delay from 1 to 86400 seconds.",
+  "자동 밝기 설정을 저장하지 못했습니다.": "Could not save idle dimming settings.",
+  "입력 감시를 시작하지 못해 자동 밝기 감소를 중지했습니다.": "Idle dimming stopped because input monitoring could not start.",
+  "자동 밝기 변경 확인 실패 · DDC/CI 상태를 확인하세요.": "Could not confirm automatic brightness. Check DDC/CI.",
+  "입력이 없으면 밝기 10%를 켜면 화면 보호 대상으로 선택한 모니터의 입력을 따로 확인합니다. 마우스 이동·클릭·휠은 해당 모니터, 키보드는 활성 창이 있는 모니터 기준입니다. 기본 대기 시간은 60초이며, 이미 10% 이하이면 더 밝게 만들지 않습니다. 자동 감시가 켜져 있어야 동작합니다.": "Idle dimming tracks input separately for monitors selected in OLED Protection. Mouse movement, clicks, and scrolling count on the pointed monitor; keyboard input counts on the monitor with the active window. The default delay is 60 seconds. Monitors already at or below 10% are not brightened. Automatic monitoring must be enabled.",
+  "설정 화면은 Chromium 기반 WebView2가 그립니다. 한글은 내장 Pretendard, 숫자는 Manrope를 사용합니다. Windows DWM Acrylic이 창 뒤를 실시간으로 흐리게 처리하며, 배경 캡처용 보조 창은 만들지 않습니다.": "The settings UI uses Chromium-based WebView2 with embedded Pretendard and Manrope fonts. Windows DWM Acrylic blurs the area behind the window in real time, without a background-capture helper window.",
+  "입력이 돌아오면 해당 모니터를 원래 밝기로 한 번에 복원합니다. 실제 반영에는 DDC/CI 응답 시간이 걸립니다. 밝기를 직접 조절하면 입력한 값이 우선하며, 밝기 동기화를 켜면 선택한 모니터를 같은 값으로 맞춥니다. 자동으로 낮추기 전에 원래 밝기를 저장하므로 재부팅 후 앱이 실행되면 복원합니다. 로그인 시 자동 실행을 켜 두세요. 이전 버전에서 이미 원래 값을 잃은 밝기는 한 번 직접 맞춰 주세요.": "Activity restores that monitor to its original brightness in one step. DDC/CI response time still applies. Manual adjustment takes priority; brightness sync sets selected monitors to the same value. The original level is saved before dimming and restored when the app starts after a reboot. Enable Run at login for automatic recovery. If an older version already lost the original level, set it once manually.",
+  "밝기 복원 기록을 읽지 못해 자동 밝기 감소를 중지했습니다.": "Idle dimming stopped because brightness recovery records could not be read.",
+  "밝기 복원 기록 처리 실패: ": "Brightness recovery record failed: "
 }

@@ -13,6 +13,8 @@ namespace MonitorShade
             Action<bool, string> check = delegate(bool ok, string message) { if (!ok) throw new Exception("FAIL: " + message); lines.Add("PASS: " + message); };
             try
             {
+                IdleDimmingVerification.Run(check);
+                IdleRecoveryVerification.Run(check);
                 foreach (uint maximum in new uint[] { 100, 255, 65535 })
                     foreach (int percent in new[] { 0, 1, 50, 99, 100 }) check(Math.Abs(DdcMath.Percent(DdcMath.Raw(percent, maximum), maximum) - percent) <= 1, "Brightness range round trip: " + percent + "/" + maximum);
                 check(DdcMath.Raw(-1, 100) == 0 && DdcMath.Raw(101, 100) == 100, "Brightness writes clamp to advertised range");

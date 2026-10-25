@@ -13,8 +13,8 @@ using Microsoft.Win32;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyTitle("MonitorShade")]
-[assembly: System.Reflection.AssemblyVersion("1.18.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.18.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.18.9.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.18.9.0")]
 
 namespace MonitorShade
 {
@@ -160,6 +160,8 @@ namespace MonitorShade
         public bool Minutes = true;
         public bool IgnoreWallpaper = true;
         public bool WatchEnabled = true;
+        public bool IdleDimEnabled;
+        public int IdleDimSeconds = 60;
         public bool LayoutEnabled = true;
         public int CenterPercent = 65;
         public LayoutShortcut[] LayoutShortcuts = LayoutBindings.Defaults();
@@ -175,6 +177,7 @@ namespace MonitorShade
                     Preferences p = (Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(stream);
                     if (p.WaitValue < 1 || p.WaitValue > 86400 || (p.Minutes && p.WaitValue > 1440)) return new Preferences();
                     if (p.CenterPercent < 10 || p.CenterPercent > 100) p.CenterPercent = 65;
+                    if (p.IdleDimSeconds < 1 || p.IdleDimSeconds > 86400) p.IdleDimSeconds = 60;
                     if (p.Brightness == null) p.Brightness = new BrightnessPreferences();
                     if (p.ManualShade == null) p.ManualShade = new ManualShadePreferences();
                     if (p.Appearance == null) p.Appearance = new AppearancePreferences();

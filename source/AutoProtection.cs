@@ -66,6 +66,7 @@ namespace MonitorShade
             {
                 if (!preview) SavePreferences();
                 CancelAutomaticStart();
+                ApplyIdleProtection();
                 if (preview) { status.Text = watchEnabled ? "자동 감시 켜짐 · 미리보기" : "자동 감시 꺼짐"; return true; }
                 if (!watchEnabled) return true;
                 // Reconcile preserves unaffected monitors and their idle timers.

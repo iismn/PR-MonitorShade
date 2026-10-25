@@ -12,7 +12,7 @@ using M = System.Windows.Media;
 
 namespace MonitorShade
 {
-    internal sealed class BrightnessPage : IDisposable
+    internal sealed partial class BrightnessPage : IDisposable
     {
         private sealed class Card
         {
@@ -27,7 +27,7 @@ namespace MonitorShade
         private readonly bool preview;
         private readonly string preferencesPath;
         private readonly DdcClient client = new DdcClient();
-        private readonly Timer debounce = new Timer { Interval = 300 };
+        private readonly Timer debounce = new Timer { Interval = 80 };
         private readonly Dictionary<string, Card> cards = new Dictionary<string, Card>();
         private readonly Dictionary<string, int> desired = new Dictionary<string, int>(), pending = new Dictionary<string, int>();
         private BrightnessPreferences settings;
@@ -35,6 +35,7 @@ namespace MonitorShade
         private bool busy, disposed, suspended, updatingLink, updatingMaster;
         private DateTime lastRead = DateTime.MinValue;
         private int waitingSteps;
+        private int deviceGeneration;
         private BrightnessToast toast;
         internal event Action BindingChanged;
         internal Func<BrightnessBinding, string> ValidateBinding;
@@ -43,6 +44,7 @@ namespace MonitorShade
         internal BrightnessPage(C.UserControl root, BrightnessPreferences preferences, string path, bool previewMode)
         {
             ui = root; settings = preferences; settings.Normalize(); preferencesPath = path; preview = previewMode;
+            InitializeIdle();
             var modifier = Find<C.ComboBox>("BrightnessModifier");
             modifier.ItemsSource = new[] { "오른쪽 Alt", "왼쪽 Alt", "Ctrl + Alt", "Ctrl + Shift" };
             modifier.SelectedIndex = Array.IndexOf(new[] { "RightAlt", "LeftAlt", "CtrlAlt", "CtrlShift" }, settings.Modifier);
@@ -103,23 +105,25 @@ namespace MonitorShade
         }
         private C.TextBlock Text(string text, bool caption)
         { var item = new C.TextBlock { Text = text, TextWrapping = W.TextWrapping.Wrap }; if (caption) item.Style = (W.Style)ui.Resources["Caption"]; return item; }
-        internal void Suspend(bool value) { suspended = value; pending.Clear(); desired.Clear(); waitingSteps = 0; debounce.Stop(); if (BindingChanged != null) BindingChanged(); }
-        internal void Invalidate() { lastRead = DateTime.MinValue; pending.Clear(); desired.Clear(); }
+        internal void Suspend(bool value) { suspended = value; if (value) idleUnavailable = true; pending.Clear(); desired.Clear(); waitingSteps = 0; debounce.Stop(); if (BindingChanged != null) BindingChanged(); }
+        internal void Invalidate() { deviceGeneration++; idle.ResetActivity(IdleDimming.Now); idle.RestoreAll(); lastRead = DateTime.MinValue; pending.Clear(); desired.Clear(); }
         internal async Task Refresh(bool capabilities)
         {
             if (disposed || preview || suspended || busy) return;
             busy = true; Message(capabilities ? "지원 정보 읽는 중…" : "불러오는 중…", capabilities);
+            int generation = deviceGeneration;
             if (capabilities) Find<C.StackPanel>("DdcDetails").Children.Clear();
             Find<C.Button>("RefreshBrightness").IsEnabled = false; Find<C.Button>("BrightnessCapabilities").IsEnabled = false;
             try
             {
                 DdcResponse result = await client.Send(new DdcRequest { Capabilities = capabilities });
-                if (disposed) return;
+                if (disposed || generation != deviceGeneration) return;
                 if (!string.IsNullOrEmpty(result.Error)) Message(result.Error, capabilities);
                 else { SetSnapshot(result.Monitors); lastRead = DateTime.UtcNow; Message(capabilities ? (result.Monitors.Any(m => !string.IsNullOrEmpty(m.Capabilities)) ? "지원 정보 읽기 완료" : "지원 정보 응답 없음") : "", capabilities); }
             }
             finally
             {
+                ReconcileIdleRecovery();
                 busy = false;
                 if (!disposed) { Find<C.Button>("RefreshBrightness").IsEnabled = true; Find<C.Button>("BrightnessCapabilities").IsEnabled = true; if (pending.Count > 0) debounce.Start(); }
             }
@@ -148,7 +152,7 @@ namespace MonitorShade
             var targets = monitors.Where(m => m.Supported && (settings.Target == "Pointer" ? m.Bounds.Contains(pointer) : IsSelected(m.Id))).ToArray();
             if (settings.Target == "Pointer" && targets.Length > 0 && settings.SyncEnabled && IsSelected(targets[0].Id)) targets = LinkedTargets(targets[0].Id);
             if (targets.Length == 0) { Message("조절할 모니터가 없습니다. 연결 상태와 단축키 대상을 확인하세요."); ShowToast("밝기 조절 불가", "대상 모니터를 확인하세요."); return; }
-            foreach (var change in BrightnessSync.Step(targets, desired, settings.SyncEnabled, delta)) Queue(change.Id, change.Percent);
+            foreach (var change in BrightnessSync.Step(targets, NormalDesired(), settings.SyncEnabled, delta)) Queue(change.Id, change.Percent);
         }
         private bool IsSelected(string id) { var saved = settings.Monitors.FirstOrDefault(m => m.Id == id); return saved != null && saved.Selected; }
         private DdcMonitor[] LinkedTargets(string id)
@@ -156,10 +160,10 @@ namespace MonitorShade
         private void QueueAbsolute(string id, int percent)
         { foreach (var target in LinkedTargets(id)) Queue(target.Id, percent); }
         private void QueueStep(string id, int delta)
-        { foreach (var change in BrightnessSync.Step(LinkedTargets(id), desired, settings.SyncEnabled, delta)) Queue(change.Id, change.Percent); }
+        { foreach (var change in BrightnessSync.Step(LinkedTargets(id), NormalDesired(), settings.SyncEnabled, delta)) Queue(change.Id, change.Percent); }
         private DdcMonitor[] MasterTargets() { return monitors.Where(m => m.Supported && IsSelected(m.Id)).ToArray(); }
         private void QueueMaster(int value) { foreach (var monitor in MasterTargets()) Queue(monitor.Id, value); }
-        private void StepMaster(int delta) { foreach (var change in BrightnessSync.Step(MasterTargets(), desired, true, delta)) Queue(change.Id, change.Percent); }
+        private void StepMaster(int delta) { foreach (var change in BrightnessSync.Step(MasterTargets(), NormalDesired(), true, delta)) Queue(change.Id, change.Percent); }
         private void CommitMaster()
         {
             int value;
@@ -200,6 +204,7 @@ namespace MonitorShade
             if (updatingLink || disposed) return;
             bool enabled = Find<C.CheckBox>("BrightnessSync").IsChecked == true;
             var group = GroupPreferences();
+            bool align = enabled && (!settings.SyncEnabled || group.Any(p => p.Selected && !IsSelected(p.Id)));
             try
             {
                 if (!preview)
@@ -209,6 +214,7 @@ namespace MonitorShade
                 }
                 settings.SyncEnabled = enabled; settings.Monitors = group;
                 Message(""); UpdateMaster();
+                if (align && MasterTargets().Length > 0) QueueMaster(MasterTargets().Max(m => NormalDesired()[m.Id]));
             }
             catch (Exception e)
             {
@@ -221,6 +227,7 @@ namespace MonitorShade
         private void Queue(string id, int percent)
         {
             if (disposed || suspended || !cards.ContainsKey(id) || !cards[id].Monitor.Supported) return;
+            idle.Manual(id, IdleDimming.Now);
             desired[id] = pending[id] = Math.Max(0, Math.Min(100, percent));
             UpdateCard(cards[id], desired[id], "");
             debounce.Stop(); debounce.Start();
@@ -229,10 +236,11 @@ namespace MonitorShade
         {
             if (disposed || suspended || busy || pending.Count == 0 || preview) return;
             var batch = pending.Select(pair => new DdcChange { Id = pair.Key, Percent = pair.Value }).ToArray(); pending.Clear(); busy = true;
+            int generation = deviceGeneration;
             try
             {
                 DdcResponse result = await client.Send(new DdcRequest { Action = "set", Changes = batch });
-                if (disposed) return;
+                if (disposed || generation != deviceGeneration) return;
                 int verified = 0;
                 foreach (var change in batch)
                 {
@@ -247,7 +255,7 @@ namespace MonitorShade
                 Message(message);
                 ShowToast(verified == batch.Length ? "모니터 밝기" : "밝기 확인 필요", verified == batch.Length ? string.Join("  ·  ", batch.Select(c => { Card card; return cards.TryGetValue(c.Id, out card) ? "모니터 " + (Array.IndexOf(monitors, card.Monitor) + 1) + "  " + card.Monitor.Percent + "%" : ""; })) : "설정에서 연결 상태를 확인하세요.");
             }
-            finally { busy = false; if (!disposed && pending.Count > 0) debounce.Start(); }
+            finally { ReconcileIdleRecovery(); busy = false; if (!disposed && pending.Count > 0) debounce.Start(); }
         }
         private void UpdateCard(Card card, int percent, string status)
         { card.Updating = true; card.Slider.Value = percent; card.Percent.AnimateTo(percent); card.Status.Text = status; card.Status.Visibility = string.IsNullOrEmpty(status) ? W.Visibility.Collapsed : W.Visibility.Visible; card.Updating = false; UpdateMaster(); }
@@ -371,7 +379,7 @@ namespace MonitorShade
         }
         private static bool ContainsTextBox(W.DependencyObject root)
         { if (root is C.TextBox) return true; for (int i = 0; i < M.VisualTreeHelper.GetChildrenCount(root); i++) if (ContainsTextBox(M.VisualTreeHelper.GetChild(root, i))) return true; return false; }
-        public void Dispose() { disposed = true; debounce.Dispose(); client.Dispose(); if (toast != null) toast.Dispose(); }
+        public void Dispose() { disposed = true; DisposeIdle(); debounce.Dispose(); client.Dispose(); if (toast != null) toast.Dispose(); }
     }
     internal sealed class BrightnessToast : PassiveWindow
     {
