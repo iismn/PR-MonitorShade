@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -50,28 +51,33 @@ namespace MonitorShade
             }
         }
         internal void ResetActivity(double now) { foreach (var id in activity.Keys.ToArray()) activity[id] = now; }
-        internal Command[] Plan(DdcMonitor[] monitors, string[] devices, bool enabled, int delay, double now)
+        internal bool IsIdle(string id, int delay, double now)
+        {
+            double last;
+            if (!activity.TryGetValue(id, out last)) activity[id] = last = now;
+            return now - last >= delay;
+        }
+        internal Command[] Plan(DdcMonitor[] monitors, string[] devices, bool enabled, int delay, double now, int percent = 10)
         {
             var result = new List<Command>();
             foreach (var monitor in monitors.Where(m => m.Supported))
             {
-                double last;
-                if (!activity.TryGetValue(monitor.Id, out last)) activity[monitor.Id] = last = now;
-                bool eligible = enabled && devices.Contains(monitor.Device, StringComparer.OrdinalIgnoreCase);
+                bool due = IsIdle(monitor.Id, delay, now);
+                bool eligible = enabled && percent > 0 && devices.Contains(monitor.Device, StringComparer.OrdinalIgnoreCase);
                 Level level;
                 if (!levels.TryGetValue(monitor.Id, out level))
                 {
-                    if (!eligible || now - last < delay || monitor.Percent <= 10) continue;
+                    if (!eligible || !due || monitor.Percent <= percent || DdcMath.Raw(percent, monitor.Maximum) >= monitor.Current) continue;
                     level = new Level { Id = monitor.Id, Normal = monitor.Percent };
                     levels.Add(monitor.Id, level);
                 }
                 if (!eligible) level.Restoring = true;
                 if (now < level.RetryAfter) continue;
-                int target = level.Restoring ? level.Normal : 10;
+                int target = level.Restoring ? level.Normal : percent;
                 bool final = level.Restoring;
                 // Final restores still go through the worker when cached values
                 // match, so fresh hardware readback can resolve the durable record.
-                if (target == monitor.Percent && !final) continue;
+                if (!final && DdcMath.Raw(target, monitor.Maximum) >= monitor.Current) continue;
                 result.Add(new Command { Level = level, Percent = target, Final = final, Dimming = !level.Restoring });
             }
             return result.ToArray();
@@ -85,13 +91,48 @@ namespace MonitorShade
             // A monitor's OSD or another app may have changed it since our last scan.
             if (command.Dimming && !current.OriginalCaptured && before >= 0) {
                 current.OriginalCaptured = true;
-                if (before <= 10) { levels.Remove(current.Id); activity[current.Id] = now; return; }
+                if (before <= command.Percent) { levels.Remove(current.Id); activity[current.Id] = now; return; }
                 current.Normal = before;
             }
             if (!verified) { current.RetryAfter = current.Restoring && command.Dimming ? now : now + 30; return; }
             if (command.Final) { levels.Remove(current.Id); activity[current.Id] = now; }
         }
         internal static double Now { get { return Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; } }
+    }
+
+    // Zero uses a non-activating black window, independent of DDC availability.
+    internal sealed class IdleBlackout
+    {
+        private readonly Dictionary<string, IManualCover> covers = new Dictionary<string, IManualCover>(StringComparer.OrdinalIgnoreCase);
+        private readonly Func<Rectangle, IManualCover> create;
+        internal Action<string, bool> Hold;
+        internal IdleBlackout(Func<Rectangle, IManualCover> factory) { create = factory; }
+        internal void Update(DdcMonitor[] monitors, string[] devices, IdleDimming idle, int delay, double now)
+        {
+            var targets = monitors.Where(m => m.Width > 0 && m.Height > 0 &&
+                devices.Contains(m.Device, StringComparer.OrdinalIgnoreCase) && idle.IsIdle(m.Id, delay, now)).ToArray();
+            foreach (string name in covers.Keys.ToArray())
+                if (!targets.Any(m => m.Device == name)) Release(name);
+            foreach (var m in targets) {
+                if (covers.ContainsKey(m.Device)) continue;
+                var cover = create(new Rectangle(m.X, m.Y, m.Width, m.Height));
+                covers.Add(m.Device, cover);
+                try {
+                    cover.Cover();
+                    // Drop any older static-content shade so a keypress wakes the screen.
+                    Hold(m.Device, true);
+                }
+                catch { Release(m.Device); throw; }
+            }
+        }
+        internal void Release(string device)
+        {
+            IManualCover cover;
+            if (!covers.TryGetValue(device, out cover)) return;
+            covers.Remove(device);
+            try { cover.Dispose(); } finally { Hold(device, false); }
+        }
+        internal void Clear() { foreach (string name in covers.Keys.ToArray()) Release(name); }
     }
 
     // Record only a monitor handle and activity time; no keys or text are retained.

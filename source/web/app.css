@@ -138,3 +138,6 @@ body.high-contrast .dot-number { filter:none; }
 body.high-contrast #settingsSidebar.sidebar-expanded:before{background:Canvas;border-color:CanvasText;backdrop-filter:none}
 body.high-contrast #settingsSidebar .nav.active{outline:1px solid Highlight;outline-offset:-2px}
 @media(prefers-reduced-transparency:reduce){#settingsSidebar:before{background:rgb(var(--background));backdrop-filter:none}}
+.monitor-card.ddc-unavailable .ddc-label:before{background:rgb(var(--muted))}.monitor-card.ddc-unavailable input:disabled{opacity:.45;cursor:default}.monitor-percent[hidden]{display:none}
+.idle-settings .inline>span{width:1.25em;text-align:center}
+.idle-settings .setting-row+.setting-row{margin-top:6px}

@@ -28,6 +28,9 @@ namespace MonitorShade
         private readonly string preferencesPath;
         private readonly DdcClient client = new DdcClient();
         private readonly Timer debounce = new Timer { Interval = 80 };
+        private readonly Timer discoveryTimer = new Timer { Interval = 500 };
+        private readonly DiscoveryRetry discovery = new DiscoveryRetry();
+        private bool queuedCapabilities;
         private readonly Dictionary<string, Card> cards = new Dictionary<string, Card>();
         private readonly Dictionary<string, int> desired = new Dictionary<string, int>(), pending = new Dictionary<string, int>();
         private BrightnessPreferences settings;
@@ -67,6 +70,11 @@ namespace MonitorShade
             Find<C.TextBox>("MasterNumber").KeyDown += delegate(object sender, System.Windows.Input.KeyEventArgs e) { if (e.Key == System.Windows.Input.Key.Enter) { CommitMaster(); e.Handled = true; } };
             AddWheel(Find<C.Slider>("MasterBrightness"), StepMaster);
             debounce.Tick += async delegate { debounce.Stop(); if (busy) { debounce.Start(); return; } await Flush(); };
+            discoveryTimer.Tick += async delegate {
+                if (!disposed && !busy && !suspended && !idleClosing && discovery.Due(IdleDimming.Now) && DesktopAccess.Available())
+                    await Refresh(false, true);
+            };
+            if (!preview) discoveryTimer.Start();
             if (preview) SetSnapshot(new[] {
                 new DdcMonitor { Id = "preview-1", Device = "DISPLAY1", Name = "PG27UCWM", Primary = true, Width = 3840, Height = 2160, Supported = true, Current = 70, Maximum = 100, PeakNits = 465, FullFrameNits = 265, Status = "DDC/CI 밝기 읽기 성공" },
                 new DdcMonitor { Id = "preview-2", Device = "DISPLAY5", Name = "PG27UCWM", X = -2160, Width = 2160, Height = 3840, Supported = true, Current = 74, Maximum = 100, PeakNits = 465, FullFrameNits = 265, Status = "DDC/CI 밝기 읽기 성공" }
@@ -105,21 +113,43 @@ namespace MonitorShade
         }
         private C.TextBlock Text(string text, bool caption)
         { var item = new C.TextBlock { Text = text, TextWrapping = W.TextWrapping.Wrap }; if (caption) item.Style = (W.Style)ui.Resources["Caption"]; return item; }
-        internal void Suspend(bool value) { suspended = value; if (value) idleUnavailable = true; pending.Clear(); desired.Clear(); waitingSteps = 0; debounce.Stop(); if (BindingChanged != null) BindingChanged(); }
-        internal void Invalidate() { deviceGeneration++; idle.ResetActivity(IdleDimming.Now); idle.RestoreAll(); lastRead = DateTime.MinValue; pending.Clear(); desired.Clear(); }
-        internal async Task Refresh(bool capabilities)
+        internal void Suspend(bool value) { suspended = value; if (value) { blackout.Clear(); idleUnavailable = true; } pending.Clear(); desired.Clear(); waitingSteps = 0; debounce.Stop(); if (BindingChanged != null) BindingChanged(); }
+        internal void Invalidate(ConnectedDisplay[] connected = null)
         {
-            if (disposed || preview || suspended || busy) return;
+            deviceGeneration++; blackout.Clear(); idle.ResetActivity(IdleDimming.Now); idle.RestoreAll(); lastRead = DateTime.MinValue; pending.Clear(); desired.Clear();
+            if (disposed || preview) return;
+            if (connected != null) SetSnapshot(BrightnessDiscovery.Merge(connected, monitors, BrightnessDiscovery.Checking));
+            discovery.Request(IdleDimming.Now, 0.75);
+        }
+        internal async Task Refresh(bool capabilities, bool automatic = false)
+        {
+            if (disposed || preview || idleClosing) return;
+            queuedCapabilities |= capabilities;
+            if (!automatic) discovery.Request(IdleDimming.Now, 0);
+            if (suspended || busy || !DesktopAccess.Available()) return;
+            int ticket = discovery.Begin();
+            capabilities = queuedCapabilities; queuedCapabilities = false;
             busy = true; Message(capabilities ? "지원 정보 읽는 중…" : "불러오는 중…", capabilities);
             int generation = deviceGeneration;
             if (capabilities) Find<C.StackPanel>("DdcDetails").Children.Clear();
             Find<C.Button>("RefreshBrightness").IsEnabled = false; Find<C.Button>("BrightnessCapabilities").IsEnabled = false;
             try
             {
-                DdcResponse result = await client.Send(new DdcRequest { Capabilities = capabilities });
-                if (disposed || generation != deviceGeneration) return;
-                if (!string.IsNullOrEmpty(result.Error)) Message(result.Error, capabilities);
-                else { SetSnapshot(result.Monitors); lastRead = DateTime.UtcNow; Message(capabilities ? (result.Monitors.Any(m => !string.IsNullOrEmpty(m.Capabilities)) ? "지원 정보 읽기 완료" : "지원 정보 응답 없음") : "", capabilities); }
+                var connected = ConnectedDisplay.Read();
+                SetSnapshot(BrightnessDiscovery.Merge(connected, monitors, BrightnessDiscovery.Checking));
+                // Probe each display in its own bounded worker. A missing DDC endpoint
+                // must not discard the other monitor's result or hide its card.
+                foreach (var display in connected) {
+                    DdcResponse result = await client.Send(new DdcRequest { Device = display.DeviceName, Capabilities = capabilities });
+                    if (disposed || generation != deviceGeneration) return;
+                    var other = monitors.Where(m => m.Device != display.DeviceName);
+                    var readings = string.IsNullOrEmpty(result.Error) ? result.Monitors : new DdcMonitor[0];
+                    SetSnapshot(BrightnessDiscovery.Merge(connected, other.Concat(readings),
+                        string.IsNullOrEmpty(result.Error) ? BrightnessDiscovery.Unavailable : "DDC/CI 응답을 확인하지 못했습니다. 연결 상태를 확인하세요."));
+                }
+                lastRead = DateTime.UtcNow;
+                discovery.Complete(ticket, IdleDimming.Now, connected.Length == 0 || monitors.Any(m => !m.Supported));
+                Message(capabilities ? (monitors.Any(m => !string.IsNullOrEmpty(m.Capabilities)) ? "지원 정보 읽기 완료" : "지원 정보 응답 없음") : "", capabilities);
             }
             finally
             {
@@ -228,6 +258,7 @@ namespace MonitorShade
         {
             if (disposed || suspended || !cards.ContainsKey(id) || !cards[id].Monitor.Supported) return;
             idle.Manual(id, IdleDimming.Now);
+            blackout.Release(cards[id].Monitor.Device);
             desired[id] = pending[id] = Math.Max(0, Math.Min(100, percent));
             UpdateCard(cards[id], desired[id], "");
             debounce.Stop(); debounce.Start();
@@ -269,13 +300,13 @@ namespace MonitorShade
         {
             var draftSelected = cards.ToDictionary(pair => pair.Key, pair => pair.Value.Selected.IsChecked == true);
             monitors = values; cards.Clear(); var container = Find<C.StackPanel>("BrightnessCards"); container.Children.Clear();
-            bool firstConfiguration = settings.Monitors.Length == 0;
+            Find<C.StackPanel>("DdcDetails").Children.Clear();
             var preferences = settings.Monitors.ToList();
             var ordered = monitors.OrderBy(m => m.X).ThenBy(m => m.Y).ToArray();
             foreach (var monitor in ordered)
             {
                 var pref = preferences.FirstOrDefault(m => m.Id == monitor.Id);
-                if (pref == null) { pref = new MonitorBrightnessPreference { Id = monitor.Id, Selected = firstConfiguration }; if (!string.IsNullOrEmpty(monitor.Id)) preferences.Add(pref); }
+                if (pref == null) { pref = new MonitorBrightnessPreference { Id = monitor.Id, Selected = true }; if (!string.IsNullOrEmpty(monitor.Id)) preferences.Add(pref); }
                 int number = Array.IndexOf(monitors, monitor) + 1;
                 string position = ordered.Length == 2 ? (Array.IndexOf(ordered, monitor) == 0 ? "왼쪽 모니터" : "오른쪽 모니터") : "모니터 " + number;
                 var card = new Card { Monitor = monitor }; if (!string.IsNullOrEmpty(monitor.Id)) cards[monitor.Id] = card;
@@ -379,7 +410,7 @@ namespace MonitorShade
         }
         private static bool ContainsTextBox(W.DependencyObject root)
         { if (root is C.TextBox) return true; for (int i = 0; i < M.VisualTreeHelper.GetChildrenCount(root); i++) if (ContainsTextBox(M.VisualTreeHelper.GetChild(root, i))) return true; return false; }
-        public void Dispose() { disposed = true; DisposeIdle(); debounce.Dispose(); client.Dispose(); if (toast != null) toast.Dispose(); }
+        public void Dispose() { disposed = true; discoveryTimer.Dispose(); DisposeIdle(); debounce.Dispose(); client.Dispose(); if (toast != null) toast.Dispose(); }
     }
     internal sealed class BrightnessToast : PassiveWindow
     {

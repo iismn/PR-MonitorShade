@@ -13,8 +13,8 @@ using Microsoft.Win32;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyTitle("MonitorShade")]
-[assembly: System.Reflection.AssemblyVersion("1.18.9.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.18.9.0")]
+[assembly: System.Reflection.AssemblyVersion("1.18.11.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.18.11.0")]
 
 namespace MonitorShade
 {
@@ -161,6 +161,7 @@ namespace MonitorShade
         public bool IgnoreWallpaper = true;
         public bool WatchEnabled = true;
         public bool IdleDimEnabled;
+        public int IdleDimPercent = 10;
         public int IdleDimSeconds = 60;
         public bool LayoutEnabled = true;
         public int CenterPercent = 65;
@@ -178,6 +179,7 @@ namespace MonitorShade
                     if (p.WaitValue < 1 || p.WaitValue > 86400 || (p.Minutes && p.WaitValue > 1440)) return new Preferences();
                     if (p.CenterPercent < 10 || p.CenterPercent > 100) p.CenterPercent = 65;
                     if (p.IdleDimSeconds < 1 || p.IdleDimSeconds > 86400) p.IdleDimSeconds = 60;
+                    if (p.IdleDimPercent < 0 || p.IdleDimPercent > 100) p.IdleDimPercent = 10;
                     if (p.Brightness == null) p.Brightness = new BrightnessPreferences();
                     if (p.ManualShade == null) p.ManualShade = new ManualShadePreferences();
                     if (p.Appearance == null) p.Appearance = new AppearancePreferences();
@@ -337,6 +339,7 @@ namespace MonitorShade
         private readonly Dictionary<string, Watcher> members = new Dictionary<string, Watcher>();
         private readonly Dictionary<string, string> identities = new Dictionary<string, string>();
         private readonly HashSet<string> held = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> idleHeld = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Func<Point> pointer;
         private readonly Func<bool, Watcher> factory;
         private int configuredSeconds;
@@ -387,18 +390,22 @@ namespace MonitorShade
                 string name = target.Name;
                 monitor.Failed += delegate(string message) { if (Failed != null) Failed(name + ": " + message); };
                 monitor.StateChanged += delegate { if (StateChanged != null) StateChanged(); };
-                try { monitor.Start(target.Bounds, seconds, suspended || held.Contains(target.Name)); }
+                try { monitor.Start(target.Bounds, seconds, suspended || Held(target.Name)); }
                 catch (Exception e) { monitor.Stop(); if (Failed != null) Failed(name + ": " + e.Message); }
             }
             if (changed && StateChanged != null) StateChanged();
         }
         internal void Hold(string device, bool value)
+        { SetHold(held, device, value); }
+        internal void HoldIdle(string device, bool value)
+        { SetHold(idleHeld, device, value); }
+        private void SetHold(HashSet<string> reasons, string device, bool value)
         {
-            if (value) held.Add(device); else held.Remove(device);
-            Watcher monitor; if (members.TryGetValue(device, out monitor)) monitor.Suspend(suspended || held.Contains(device));
+            if (value) reasons.Add(device); else reasons.Remove(device);
+            Watcher monitor; if (members.TryGetValue(device, out monitor)) monitor.Suspend(suspended || Held(device));
         }
-        internal bool Held(string device) { return held.Contains(device); }
-        public void Suspend(bool value) { suspended = value; foreach (var pair in members) pair.Value.Suspend(value || held.Contains(pair.Key)); }
+        internal bool Held(string device) { return held.Contains(device) || idleHeld.Contains(device); }
+        public void Suspend(bool value) { suspended = value; foreach (var pair in members) pair.Value.Suspend(value || Held(pair.Key)); }
         public void Stop() { foreach (Watcher monitor in members.Values) monitor.Dispose(); members.Clear(); identities.Clear(); configuredSeconds = 0; }
         public void Dispose() { Stop(); }
     }

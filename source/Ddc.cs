@@ -48,6 +48,7 @@ namespace MonitorShade
     public sealed class DdcRequest
     {
         public string Action = "scan";
+        public string Device = "";
         public DdcChange[] Changes = new DdcChange[0];
         public bool Capabilities;
     }
@@ -94,21 +95,28 @@ namespace MonitorShade
             {
                 var info = new DdcNative.MONITORINFO { Size = Marshal.SizeOf(typeof(DdcNative.MONITORINFO)) };
                 if (!DdcNative.GetMonitorInfo(monitor, ref info)) return true;
+                if (!string.IsNullOrEmpty(request.Device) && request.Device != info.Device) return true;
                 var device = new DdcNative.DISPLAY_DEVICE { Size = Marshal.SizeOf(typeof(DdcNative.DISPLAY_DEVICE)) };
                 string identity = DdcNative.EnumDisplayDevices(info.Device, 0, ref device, 1) ? device.Id : "";
                 // Refuse brightness writes when a stable physical identity cannot be obtained.
                 uint count;
                 if (!DdcNative.GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out count) || count == 0 || count > 16)
                 {
-                    result.Add(new DdcMonitor { Device = info.Device, Name = device.Name ?? info.Device, Status = "DDC/CI 장치에 접근할 수 없습니다.", X = bounds.Left, Y = bounds.Top, Width = bounds.Right - bounds.Left, Height = bounds.Bottom - bounds.Top }); return true;
+                    if (request.Action == "scan") result.Add(BrightnessDiscovery.Placeholder(new ConnectedDisplay { DeviceName = info.Device, MonitorId = identity,
+                        Primary = (info.Flags & 1) != 0, Bounds = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom) }, BrightnessDiscovery.Unavailable));
+                    return true;
                 }
                 var physical = new DdcNative.PHYSICAL_MONITOR[count];
-                if (!DdcNative.GetPhysicalMonitorsFromHMONITOR(monitor, count, physical)) return true;
+                if (!DdcNative.GetPhysicalMonitorsFromHMONITOR(monitor, count, physical)) {
+                    if (request.Action == "scan") result.Add(BrightnessDiscovery.Placeholder(new ConnectedDisplay { DeviceName = info.Device, MonitorId = identity,
+                        Primary = (info.Flags & 1) != 0, Bounds = Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom) }, BrightnessDiscovery.Unavailable));
+                    return true;
+                }
                 try
                 {
                     for (int index = 0; index < count; index++)
                     {
-                        var item = new DdcMonitor { Id = string.IsNullOrEmpty(identity) ? "" : identity + "|" + index, Device = info.Device, Name = MonitorName(identity, physical[index].Description), Primary = (info.Flags & 1) != 0, X = bounds.Left, Y = bounds.Top, Width = bounds.Right - bounds.Left, Height = bounds.Bottom - bounds.Top, PhysicalIndex = index };
+                        var item = new DdcMonitor { Id = BrightnessDiscovery.Id(identity, info.Device, index), Device = info.Device, Name = MonitorName(identity, physical[index].Description), Primary = (info.Flags & 1) != 0, X = bounds.Left, Y = bounds.Top, Width = bounds.Right - bounds.Left, Height = bounds.Bottom - bounds.Top, PhysicalIndex = index };
                         DdcChange change = request.Action == "set" ? request.Changes.FirstOrDefault(c => c.Id == item.Id) : null;
                         if (request.Action == "set" && change == null) continue;
                         DxgiLuminance.Value value;
@@ -116,9 +124,9 @@ namespace MonitorShade
                         uint type, current, maximum;
                         bool read = DdcNative.GetVCPFeatureAndVCPFeatureReply(physical[index].Handle, 0x10, out type, out current, out maximum);
                         if (!read) { Thread.Sleep(100); read = DdcNative.GetVCPFeatureAndVCPFeatureReply(physical[index].Handle, 0x10, out type, out current, out maximum); }
-                        item.Supported = read && DdcMath.Valid(current, maximum) && !string.IsNullOrEmpty(item.Id);
+                        item.Supported = read && DdcMath.Valid(current, maximum) && !string.IsNullOrEmpty(identity);
                         item.Current = current; item.Maximum = maximum;
-                        item.Status = item.Supported ? "DDC/CI 밝기 읽기 성공" : "밝기 응답 없음 · 모니터 OSD의 DDC/CI, HDR 모드를 확인하세요.";
+                        item.Status = item.Supported ? "DDC/CI 밝기 읽기 성공" : BrightnessDiscovery.Unavailable;
                         if (change != null)
                         {
                             if (!item.Supported) item.Status = "읽기를 확인하지 못해 밝기를 변경하지 않았습니다.";
@@ -166,7 +174,7 @@ namespace MonitorShade
                 foreach (var change in request.Changes) if (!result.Any(m => m.Id == change.Id)) result.Add(new DdcMonitor { Id = change.Id, Status = "대상 모니터 연결이 바뀌었습니다. 새로고침하세요." });
             return new DdcResponse { Monitors = result.OrderByDescending(m => m.Primary).ThenBy(m => m.X).ToArray(), Error = result.Count == 0 ? "연결된 모니터를 찾지 못했습니다." : "" };
         }
-        private static string MonitorName(string identity, string fallback)
+        internal static string MonitorName(string identity, string fallback)
         {
             try
             {

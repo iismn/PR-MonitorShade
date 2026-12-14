@@ -204,7 +204,7 @@ namespace MonitorShade
             IsVisibleChanged += delegate { if (IsVisible) { ApplyTheme(null); appearanceTimer.Start(); } else { appearanceTimer.Stop(); pageTransition.Finish(); } };
             ValidateLayout();
             if (!preview) { IntPtr messageWindow = Handle; SetLayoutHook(); manualShade.Register(); }
-            if (!preview) BeginInvoke(new Action(async delegate { await brightnessPage.Refresh(false); }));
+            if (!preview) { reconnectTimer.Start(); BeginInvoke(new Action(async delegate { await brightnessPage.Refresh(false); })); }
             InitializeProtection();
             InitializeIdleProtection(preferences);
             if (startupPending)
@@ -452,7 +452,7 @@ namespace MonitorShade
             if (changed)
             {
                 arranger.Reset();
-                if (brightnessPage != null) brightnessPage.Invalidate();
+                if (brightnessPage != null) brightnessPage.Invalidate(connectedDisplays);
                 if (manualShade != null) manualShade.Controller.Clear();
             }
             DisplayChoice[] choices = connectedDisplays.OrderByDescending(s => s.Primary).ThenBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y).Select((s, i) => new DisplayChoice { Screen = s, Number = (i + 1).ToString() }).ToArray();
@@ -528,7 +528,7 @@ namespace MonitorShade
             protectionTimer.Stop();
             SetWatchIntent(false);
             ApplyIdleProtection();
-            reconnectTimer.Stop();
+            // Monitor discovery continues even when OLED protection is paused.
             displayRecovery.Stop();
             if (manualShade != null) manualShade.Controller.Clear();
             watcher.Stop(); status.Text = message;
@@ -589,7 +589,7 @@ namespace MonitorShade
         }
         private void ReconcileDisplays()
         {
-            if (exiting || diagnosing || IsDisposed) return;
+            if (exiting || diagnosing || IsDisposed || SystemSuspended || (!preview && !DesktopAccess.Available())) return;
             try
             {
                 RefreshDisplays();

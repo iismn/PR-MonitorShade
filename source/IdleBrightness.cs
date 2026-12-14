@@ -9,20 +9,26 @@ namespace MonitorShade
     internal sealed partial class BrightnessPage
     {
         private readonly IdleDimming idle = new IdleDimming();
+        private readonly IdleBlackout blackout = new IdleBlackout(bounds => new ManualCover(bounds));
+        internal Action<string, bool> IdleCoverHold { set { blackout.Hold = value; } }
         private readonly IdleRecovery idleRecovery = new IdleRecovery(IdleRecovery.DefaultDirectory);
         private readonly Timer idleTimer = new Timer { Interval = 150 };
         private MonitorInput monitorInput;
         private bool idleEnabled, idleUnavailable, idleClosing, idleRecoveryFault;
-        private int idleDelay = 60;
+        private int idleDelay = 60, idlePercent = 10;
         private double idleScanAfter;
         private string[] idleDevices = new string[0];
-        internal void ConfigureIdle(bool enabled, int delay, string[] devices)
+        internal void ConfigureIdle(bool enabled, int delay, int percent, string[] devices)
         {
             if (disposed || idleClosing) return;
-            if (enabled != idleEnabled || delay != idleDelay) idle.ResetActivity(IdleDimming.Now);
-            if (!enabled && idleEnabled) idle.RestoreAll();
+            if (enabled != idleEnabled || delay != idleDelay || percent != idlePercent) {
+                blackout.Clear();
+                idle.ResetActivity(IdleDimming.Now);
+                idle.RestoreAll();
+            }
+            foreach (string device in idleDevices.Except(devices)) blackout.Release(device);
             foreach (var monitor in monitors.Where(m => devices.Contains(m.Device) && !idleDevices.Contains(m.Device))) idle.Input(monitor.Id, monitor.Percent, IdleDimming.Now);
-            idleEnabled = enabled; idleDelay = delay; idleDevices = devices;
+            idleEnabled = enabled; idleDelay = delay; idlePercent = percent; idleDevices = devices;
             if (preview) return;
             if (enabled || idle.HasLevels) idleTimer.Start();
         }
@@ -45,13 +51,14 @@ namespace MonitorShade
         {
             if (disposed || preview || idleClosing) return;
             bool available = !suspended && DesktopAccess.Available();
-            if (!available || !idleEnabled || idleRecoveryFault)
+            if (!available || !idleEnabled || (idleRecoveryFault && idlePercent != 0))
             {
+                blackout.Clear();
                 if (monitorInput != null) { monitorInput.Dispose(); monitorInput = null; }
                 if (!available) { idleUnavailable = true; return; }
             }
             if (idleUnavailable) { idleUnavailable = false; idle.ResetActivity(IdleDimming.Now); idle.RestoreAll(); }
-            if (idleEnabled && !idleRecoveryFault && monitorInput == null)
+            if (idleEnabled && (!idleRecoveryFault || idlePercent == 0) && monitorInput == null)
             {
                 try { monitorInput = new MonitorInput(); }
                 catch { idleEnabled = false; idle.RestoreAll(); Message("입력 감시를 시작하지 못해 자동 밝기 감소를 중지했습니다."); }
@@ -60,6 +67,13 @@ namespace MonitorShade
             {
                 var inputs = monitorInput.Drain();
                 foreach (var monitor in monitors) { double when; if (inputs.TryGetValue(MonitorInput.Handle(monitor), out when)) idle.Input(monitor.Id, monitor.Percent, when); }
+                if (idlePercent == 0) {
+                    try { blackout.Update(monitors, idleDevices, idle, idleDelay, IdleDimming.Now); }
+                    catch {
+                        blackout.Clear(); idle.ResetActivity(IdleDimming.Now);
+                        Message("검은 화면을 표시하지 못했습니다.");
+                    }
+                }
             }
             if (busy || pending.Count > 0) return;
             if (lastRead == DateTime.MinValue && (idleEnabled || idle.HasLevels)) {
@@ -70,7 +84,7 @@ namespace MonitorShade
             if (idle.NeedsDiscovery(monitors) && IdleDimming.Now >= idleScanAfter) {
                 idleScanAfter = IdleDimming.Now + 5; await Refresh(false); return;
             }
-            var batch = idle.Plan(monitors, idleDevices, idleEnabled && !idleRecoveryFault, idleDelay, IdleDimming.Now);
+            var batch = idle.Plan(monitors, idleDevices, idleEnabled && !idleRecoveryFault, idleDelay, IdleDimming.Now, idlePercent);
             if (batch.Length > 0) await ApplyIdle(batch);
             if (!idleEnabled && !idle.HasLevels) idleTimer.Stop();
         }
@@ -95,7 +109,7 @@ namespace MonitorShade
         }
         internal async Task RestoreIdleBeforeExit()
         {
-            idleClosing = true; idleTimer.Stop();
+            idleClosing = true; idleTimer.Stop(); blackout.Clear();
             if (monitorInput != null) { monitorInput.Dispose(); monitorInput = null; }
             if (preview || suspended || !DesktopAccess.Available()) return;
             // Let an in-flight DDC write finish before sending the final restore.
@@ -108,7 +122,7 @@ namespace MonitorShade
             var batch = idle.Plan(monitors, new string[0], false, idleDelay, IdleDimming.Now);
             if (batch.Length > 0) await ApplyIdle(batch);
         }
-        private void DisposeIdle() { idleTimer.Dispose(); if (monitorInput != null) { monitorInput.Dispose(); monitorInput = null; } }
+        private void DisposeIdle() { blackout.Clear(); idleTimer.Dispose(); if (monitorInput != null) { monitorInput.Dispose(); monitorInput = null; } }
         internal void VerifyIdleBehavior(Action<bool, string> check)
         {
             if (!preview) throw new InvalidOperationException("Preview only");

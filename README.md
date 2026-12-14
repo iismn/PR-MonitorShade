@@ -7,11 +7,11 @@
 
 <br><br>
 
-<a href="https://github.com/iismn/MonitorShade/releases/download/v1.18.9/MonitorShade.exe"><img src="docs/images/download-windows.svg" alt="Download MonitorShade 1.18.9 for Windows" width="260" height="56"></a>
+<a href="https://github.com/iismn/MonitorShade/releases/download/v1.18.11/MonitorShade.exe"><img src="docs/images/download-windows.svg" alt="Download MonitorShade 1.18.11 for Windows" width="260" height="56"></a>
 
-**1.18.9 · Windows 10 / 11 · x64**
+**1.18.11 · Windows 10 / 11 · x64**
 
-[Release notes](https://github.com/iismn/MonitorShade/releases/tag/v1.18.9) · [User guide](docs/user-guide.md) · [Issues](https://github.com/iismn/MonitorShade/issues)
+[Release notes](https://github.com/iismn/MonitorShade/releases/tag/v1.18.11) · [User guide](docs/user-guide.md) · [Issues](https://github.com/iismn/MonitorShade/issues)
 
 [Brightness](#brightness) · [OLED Protection](#oled-protection) · [Window Layout](#window-layout)
 
@@ -25,6 +25,8 @@
 
 <sub>Recorded in the app with demo monitors.</sub>
 
+New displays appear automatically. Each display shows whether DDC/CI brightness control is available.
+
 <br>
 
 ## OLED Protection
@@ -35,7 +37,12 @@ Per-monitor black overlay. Restores on mouse entry or screen changes. Supports a
 
 Automatic monitoring starts with the app and continues while settings are open. Use the toggle in **OLED Protection** to turn it off. Monitor selection and wait time save automatically.
 
-Enable **Dim to 10% when idle** to track mouse and keyboard activity per monitor. Set the delay in seconds. Input restores the original brightness in one step. The original level is saved before dimming and restored when the app starts after a reboot. Enable **Run at login** for automatic recovery.
+Enable **Dim when idle** and set the delay in seconds. Each selected display has its own input timer.
+
+- **0%** covers the display in black. Power and hardware brightness stay unchanged.
+- **1–100%** lowers brightness only if it exceeds the target. The default is **10%**.
+
+Mouse activity wakes the display under the pointer. Keyboard input wakes the display with the active window. Enable **Run at login** to restore brightness after a reboot.
 
 <br>
 
@@ -80,7 +87,7 @@ WebView2 is included with Windows 11 and already installed on most Windows 10 PC
 - Brightness control requires DDC/CI support.
 - Desktop blur requires Windows 11 22H2+ with transparency effects enabled.
 
-1. [Download MonitorShade.exe](https://github.com/iismn/MonitorShade/releases/download/v1.18.9/MonitorShade.exe) to a writable folder.
+1. [Download MonitorShade.exe](https://github.com/iismn/MonitorShade/releases/download/v1.18.11/MonitorShade.exe) to a writable folder.
 2. Run the EXE. It starts in the system tray.
 3. Press **Ctrl + Alt + F11** to open settings.
 4. Select monitors and a timeout. **Automatic monitoring** is on by default.
@@ -105,6 +112,6 @@ Settings are stored beside the EXE in `MonitorShade.settings.xml`. To update, ex
 
 ---
 
-[Download 1.18.9](https://github.com/iismn/MonitorShade/releases/download/v1.18.9/MonitorShade.exe) · [User guide (Korean)](docs/user-guide.md) · [Build guide (Korean)](docs/technical-guide.md) · [Report an issue](https://github.com/iismn/MonitorShade/issues)
+[Download 1.18.11](https://github.com/iismn/MonitorShade/releases/download/v1.18.11/MonitorShade.exe) · [User guide (Korean)](docs/user-guide.md) · [Build guide (Korean)](docs/technical-guide.md) · [Report an issue](https://github.com/iismn/MonitorShade/issues)
 
 [Fonts](source/fonts/README.md) · [WebView2 notices](source/licenses) · [Demo recording source](docs/tools/README.md)
