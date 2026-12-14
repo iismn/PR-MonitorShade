@@ -4,7 +4,7 @@ MonitorShade는 Windows용 모니터 관리 프로그램입니다. 화면 보호
 
 **Windows 1.18.11**
 
-[MonitorShade.exe 다운로드](https://github.com/iismn/MonitorShade/releases/download/v1.18.11/MonitorShade.exe) · [릴리즈 정보](https://github.com/iismn/MonitorShade/releases/tag/v1.18.11)
+[MonitorShade.exe 다운로드](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.11/MonitorShade.exe) · [릴리즈 정보](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.11)
 
 ## 실행 조건
 
@@ -145,7 +145,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test.ps1 -IncludeUi
 - [기술 가이드와 추가 진단 명령](technical-guide.md)
 - [글꼴 출처 및 라이선스](../source/fonts/README.md)
 - [WebView2 고지](../source/licenses)
-- [문제 보고](https://github.com/iismn/MonitorShade/issues)
+- [문제 보고](https://github.com/iismn/PR-MonitorShade/issues)
 
 ## 입력이 없을 때 밝기 낮추기
 
