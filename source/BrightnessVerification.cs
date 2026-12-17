@@ -13,6 +13,8 @@ namespace MonitorShade
             Action<bool, string> check = delegate(bool ok, string message) { if (!ok) throw new Exception("FAIL: " + message); lines.Add("PASS: " + message); };
             try
             {
+                CheckSystemKeys(check);
+                StartupBrightnessVerification.Run(check);
                 IdleDimmingVerification.Run(check);
                 IdleRecoveryVerification.Run(check);
                 DiscoveryVerification.Run(check);
@@ -79,8 +81,11 @@ namespace MonitorShade
                     var p = Preferences.Read(temporary);
                     check(p.Brightness.Modifier == "RightAlt" && p.Brightness.Step == 5 && p.CenterPercent == 80 && p.WaitValue == 60, "Legacy settings retain layout and protection with brightness defaults");
                     check(p.Brightness.SyncEnabled, "Legacy settings enable synchronized brightness by default");
+                    check(p.Brightness.WindowsBrightnessEnabled, "Legacy settings enable independent hardware key integration");
+                    p.Brightness.WindowsBrightnessEnabled = false;
                     p.Brightness.Monitors = new[] { new MonitorBrightnessPreference { Id = "physical-A", Selected = false }, new MonitorBrightnessPreference { Id = "physical-B", Selected = true } }; p.Brightness.Modifier = "CtrlShift"; p.Brightness.UpKey = 0x75; p.Brightness.SyncEnabled = false; p.Write(temporary);
                     var loaded = Preferences.Read(temporary);
+                    check(!loaded.Brightness.WindowsBrightnessEnabled && loaded.Brightness.HotkeysEnabled, "Windows brightness toggle persists independently of F-key shortcuts");
                     check(loaded.Brightness.Monitors.Length == 2 && !loaded.Brightness.Monitors[0].Selected && !loaded.Brightness.SyncEnabled && loaded.Brightness.UpKey == 0x75, "Per-monitor targets, sync setting and custom keys persist");
                     string legacy = File.ReadAllText(temporary).Replace("<Selected>false</Selected>", "<Selected>false</Selected><MaxNits>300</MaxNits>");
                     File.WriteAllText(temporary, legacy); loaded = Preferences.Read(temporary);
@@ -93,6 +98,54 @@ namespace MonitorShade
                 File.WriteAllLines(path, lines.ToArray()); return 0;
             }
             catch (Exception e) { lines.Add(e.ToString()); File.WriteAllLines(path, lines.ToArray()); return 1; }
+        }
+        private static void CheckSystemKeys(Action<bool, string> check)
+        {
+            check(DisplayBrightnessKeys.Direction(new ushort[] { 0x6F }, 1) == 1, "Consumer brightness up increments");
+            check(DisplayBrightnessKeys.Direction(new ushort[] { 0x70 }, 1) == -1, "Consumer brightness down decrements");
+            check(DisplayBrightnessKeys.Direction(new ushort[] { 0x79, 0x7A, 0xE9, 0xEA, 0xCD }, 5) == 0, "Keyboard backlight, volume and playback do not change monitor brightness");
+            check(DisplayBrightnessKeys.Direction(new ushort[] { 0x6F }, 0) == 0, "An empty report releases the key without reading old usages");
+            check(DisplayBrightnessKeys.Direction(new ushort[] { 0x6F, 0x70 }, 2) == 0, "Ambiguous reports are ignored");
+            check(DisplayBrightnessKeys.ValidBatch(3, 2, 6) && !DisplayBrightnessKeys.ValidBatch(3, 2, 5) &&
+                !DisplayBrightnessKeys.ValidBatch(uint.MaxValue, 2, 8) && !DisplayBrightnessKeys.ValidBatch(0, 1, 6), "HID report size and overflow checks");
+            var deltas = new List<int>(); var values = new List<int>();
+            using (var keys = new DisplayBrightnessKeys(deltas.Add)) {
+                var device = new IntPtr(1);
+                keys.Report(device, 1); keys.Report(device, 1); keys.Report(new IntPtr(2), 0); keys.Report(device, 1);
+                check(deltas.SequenceEqual(new[] { 1 }), "Repeated reports and another keyboard's release do not double a press");
+                keys.Report(device, 0); keys.Report(device, 1); keys.Report(device, -1);
+                check(deltas.SequenceEqual(new[] { 1, 1, -1 }), "A new press or reversal produces exactly one step");
+            }
+            deltas.Clear();
+            using (var system = new WindowsBrightness(deltas.Add, values.Add)) {
+                system.Key(-1, false, 0);
+                check(deltas.SequenceEqual(new[] { -1 }), "Desktop with no Windows provider steps immediately");
+                deltas.Clear();
+                system.SystemLevel(53, 0);
+                check(values.Count == 0, "Initial power registration does not change physical brightness");
+                system.Key(1, true, 1); system.SystemLevel(63, 1.05); system.Flush();
+                check(deltas.Count == 0 && values.SequenceEqual(new[] { 63 }), "Native brightness overrides the matching pending key");
+                system.SystemLevel(70, 2); system.Key(1, true, 2.02); system.Flush();
+                check(deltas.Count == 0 && values.Last() == 70, "Windows event arriving before the matching HID report is not doubled");
+                system.Key(1, true, 3); system.Key(1, true, 3.1); system.Flush();
+                check(deltas.Count == 0, "Held HID key cannot add steps after native brightness takes over");
+                system.SystemLevel(0, 4); system.Key(-1, true, 5); system.Flush();
+                check(values.Last() == 0 && deltas.Count == 0, "Windows minimum stays at zero on further presses");
+                system.SystemLevel(100, 6); system.Key(1, true, 7); system.Flush();
+                check(values.Last() == 100 && deltas.Count == 0, "Windows maximum stays at 100 on further presses");
+                values.Clear();
+            }
+            using (var system = new WindowsBrightness(deltas.Add, values.Add)) {
+                foreach (int v in new[] {100, 90, 80, 90}) system.SystemLevel(v, 1);
+                check(values.SequenceEqual(new[] {90, 80, 90}), "Desktop power notifications map exact 10 point changes without a 5 point offset");
+                values.Clear();
+            }
+            using (var system = new WindowsBrightness(deltas.Add, values.Add)) {
+                system.Key(1, true, 3); system.Key(1, true, 3.1); system.Flush();
+                check(deltas.SequenceEqual(new[] { 2 }), "Missing Windows events fall back to the configured step count");
+                system.Key(-1, true, 4); system.Reset(); system.Flush(); system.SystemLevel(255, 5);
+                check(deltas.Count == 1 && values.Count == 0, "Suspension cancels pending steps and invalid Windows levels are discarded");
+            }
         }
     }
 }

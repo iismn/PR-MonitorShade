@@ -127,8 +127,22 @@ namespace MonitorShade
         {
             if (!preview) throw new InvalidOperationException("Preview only");
             var a = monitors[0]; var b = monitors[1];
+            var memory = new StartupBrightness(settings);
+            memory.Manual(settings, a.Id, 58);
+            check(GroupPreferences().All(p => p.Percent == 58), "Editing the brightness group preserves the saved normal levels");
+            check(ApplySettings() && settings.LinkedPercent == 58 && settings.Monitors.All(p => p.Percent == 58), "Saving hotkeys preserves the startup levels");
+            settings.LinkedPercent = -1;
+            foreach (var p in settings.Monitors) p.Percent = -1;
             uint originalA = a.Current, originalB = b.Current;
             desired.Clear(); pending.Clear(); a.Current = b.Current = 60;
+            QueueDelta(0, 73);
+            check(pending.Count == 2 && pending.Values.All(p => p == 73), "Windows level sets both selected monitors to the same exact brightness");
+            QueueDelta(0, 90); QueueDelta(0, 80); QueueDelta(0, 0);
+            check(pending.Count == 2 && pending.Values.All(p => p == 0), "Rapid Windows changes coalesce to the latest absolute level including zero");
+            QueueDelta(0, 100);
+            check(pending.Count == 2 && pending.Values.All(p => p == 100), "A reversal reaches the exact Windows maximum on both screens");
+            windowsBatch = false;
+            desired.Clear(); pending.Clear();
             double now = IdleDimming.Now;
             idle.Manual(a.Id, now); idle.Manual(b.Id, now);
             var dim = idle.Plan(monitors, new[] { a.Device }, true, 60, now + 61).Single();

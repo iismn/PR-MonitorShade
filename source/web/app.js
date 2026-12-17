@@ -271,6 +271,7 @@
     ['General','언어','language English Korean KO EN 한국어 영어','Language'],
     ['Layout','중앙 창 너비','Win Delete Del 16:9 중앙 비율','CenterPercent'],
     ['Shortcuts','밝기 단축키','키보드 Alt F2 F3 보조키','BrightnessModifier'],
+    ['Shortcuts','Windows 밝기 및 키보드 밝기 키 연동','Fn 미디어 키 화면 밝기 display brightness keys windows hardware','WindowsBrightnessEnabled'],
     ['Shortcuts','밝기 조절 간격','증가 감소 단계 step','BrightnessStep'],
     ['General','시간별 색상','테마 아침 낮 저녁 밤 디자인 theme','AppearanceMode'],
     ['General','한글 글꼴','Pretendard 프리텐다드 맑은 고딕 폰트 font','KoreanFont'],

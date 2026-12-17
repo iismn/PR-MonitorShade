@@ -18,10 +18,12 @@ namespace MonitorShade
     public sealed class BrightnessPreferences
     {
         public bool HotkeysEnabled = true;
+        public bool WindowsBrightnessEnabled = true;
         public string Modifier = "RightAlt";
         public int DownKey = 0x71, UpKey = 0x72, Step = 5;
         public string Target = "Selected";
         public bool SyncEnabled = true;
+        public int LinkedPercent = -1;
         public MonitorBrightnessPreference[] Monitors = new MonitorBrightnessPreference[0];
         public void Normalize()
         {
@@ -30,9 +32,17 @@ namespace MonitorShade
             if (Step < 1 || Step > 20) Step = 5;
             if (Target != "Selected" && Target != "Pointer") Target = "Selected";
             Monitors = (Monitors ?? new MonitorBrightnessPreference[0]).Where(m => m != null && !string.IsNullOrEmpty(m.Id)).GroupBy(m => m.Id).Select(g => g.First()).ToArray();
+            if (LinkedPercent < 0 || LinkedPercent > 100) LinkedPercent = -1;
+            foreach (var monitor in Monitors) if (monitor.Percent < 0 || monitor.Percent > 100) monitor.Percent = -1;
         }
     }
-    public sealed class MonitorBrightnessPreference { public string Id = ""; public bool Selected = true; }
+    public sealed class MonitorBrightnessPreference
+    {
+        public string Id = "";
+        public bool Selected = true;
+        // Zero is an explicit hardware brightness. Older XML has no saved value.
+        public int Percent = -1;
+    }
     public sealed class DdcMonitor
     {
         public string Id = "", Device = "", Name = "", Status = "", Capabilities = "";
@@ -90,7 +100,7 @@ namespace MonitorShade
             if (request.Action == "set" && (request.Changes == null || request.Changes.Length == 0 || request.Changes.Any(c => c == null || string.IsNullOrEmpty(c.Id) || c.Percent < 0 || c.Percent > 100 || (c.IdleDim && c.IdleRestore)))) throw new ArgumentException("Invalid brightness request");
             var recovery = new IdleRecovery(IdleRecovery.DefaultDirectory);
             List<DdcMonitor> result = new List<DdcMonitor>();
-            var luminance = DxgiLuminance.Read();
+            var luminance = request.Action == "scan" ? DxgiLuminance.Read() : new Dictionary<string, DxgiLuminance.Value>();
             DdcNative.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr monitor, IntPtr dc, ref DdcNative.RECT bounds, IntPtr context)
             {
                 var info = new DdcNative.MONITORINFO { Size = Marshal.SizeOf(typeof(DdcNative.MONITORINFO)) };
@@ -144,7 +154,7 @@ namespace MonitorShade
                                     bool reread = false;
                                     for (int retry = 0; retry < 3; retry++)
                                     {
-                                        Thread.Sleep(120);
+                                        Thread.Sleep(change.IdleDim || change.IdleRestore ? 120 : retry == 0 ? 15 : retry == 1 ? 65 : 140);
                                         if (DdcNative.GetVCPFeatureAndVCPFeatureReply(physical[index].Handle, 0x10, out type, out current, out maximum) && DdcMath.Valid(current, maximum))
                                         { reread = true; item.Current = current; item.Maximum = maximum; if (current == desired) { item.Verified = true; break; } }
                                     }

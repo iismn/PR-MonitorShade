@@ -111,6 +111,11 @@ namespace MonitorShade
                     await check("document.querySelector('#settingsSearch').value==='' && !document.querySelector('#navigation').hidden", "Escape restores the complete navigation");
                     await core.ExecuteScriptAsync("monitorShadeNavigate('Shortcuts')"); await Task.Delay(450);
                     await check("!document.querySelector('#Shortcuts').hidden && getComputedStyle(document.querySelector('#Shortcuts')).opacity==='1'", "Page fade ends at full opacity");
+                    await check("document.querySelector('#Shortcuts #WindowsBrightnessEnabled').checked", "Windows brightness link is enabled by default");
+                    await core.ExecuteScriptAsync("document.querySelector('#WindowsBrightnessEnabled').click();document.querySelector('[data-button=ApplyBrightness]').click()");
+                    await check("!monitorShadeState.fields.WindowsBrightnessEnabled && monitorShadeState.fields.BrightnessHotkeys", "Windows brightness is independent from custom shortcuts");
+                    await core.ExecuteScriptAsync("document.querySelector('#WindowsBrightnessEnabled').click();document.querySelector('[data-button=ApplyBrightness]').click()");
+                    await check("monitorShadeState.fields.WindowsBrightnessEnabled", "Windows brightness integration can be turned back on");
                     await core.ExecuteScriptAsync("document.querySelector('#BrightnessStep').value='7';document.querySelector('#BrightnessStep').dispatchEvent(new Event('change'));document.querySelector('[data-button=ApplyBrightness]').click()"); await Task.Delay(350);
                     await check("monitorShadeState.fields.BrightnessStep==='7'", "Shortcut editor updates the native settings controller");
                     await core.ExecuteScriptAsync("monitorShadeNavigate('General')"); await Task.Delay(400);

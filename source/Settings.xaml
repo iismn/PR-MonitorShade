@@ -281,6 +281,7 @@
     </StackPanel></ScrollViewer>
     <ScrollViewer x:Name="ShortcutsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="28,24,28,24">
      <TextBlock Text="단축키" FontWeight="SemiBold" FontSize="28" Margin="0,0,0,24"/>
+     <Border Style="{StaticResource CardStyle}"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Windows 밝기 및 키보드 밝기 키 연동" VerticalAlignment="Center"/><CheckBox x:Name="WindowsBrightnessEnabled" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Windows 밝기 및 키보드 밝기 키 연동"/></Grid></Border>
      <Border Style="{StaticResource CardStyle}"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="밝기 단축키 사용" VerticalAlignment="Center"/><CheckBox x:Name="BrightnessHotkeys" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="밝기 단축키 사용"/></Grid></Border>
      <Border Style="{StaticResource CardStyle}" Margin="0,8,0,0"><StackPanel>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="170"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>

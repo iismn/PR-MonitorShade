@@ -27,6 +27,8 @@
 
 New displays appear automatically. Each display shows whether DDC/CI brightness control is available.
 
+**In the Windows source build (1.18.14)**, MonitorShade restores the last brightness you set when it starts. Linked monitors share a level. Other monitors keep their own. Temporary idle dimming does not change the saved level. You can also use your keyboard’s display brightness keys.
+
 <br>
 
 ## OLED Protection

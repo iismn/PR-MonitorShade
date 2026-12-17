@@ -28,6 +28,7 @@ namespace MonitorShade
         private readonly Dictionary<string, double> activity = new Dictionary<string, double>();
         private readonly Dictionary<string, Level> levels = new Dictionary<string, Level>();
         internal bool HasLevels { get { return levels.Count != 0; } }
+        internal bool HasLevel(string id) { return levels.ContainsKey(id); }
         internal bool NeedsDiscovery(DdcMonitor[] monitors) { return levels.Keys.Any(id => !monitors.Any(m => m.Id == id && m.Supported)); }
         internal int Normal(string id, int current) { Level level; return levels.TryGetValue(id, out level) ? level.Normal : current; }
         internal void Input(string id, int current, double now)

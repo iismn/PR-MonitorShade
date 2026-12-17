@@ -72,6 +72,8 @@ namespace MonitorShade
         private readonly WindowArranger arranger = new WindowArranger();
         private LayoutKeyboardHook layoutHook;
         private readonly BrightnessPage brightnessPage;
+        private DisplayBrightnessKeys displayKeys;
+        private WindowsBrightness windowsBrightness;
         private readonly ManualShadePage manualShade;
         private bool appliedLayoutEnabled;
         private int appliedCenterPercent;
@@ -94,7 +96,7 @@ namespace MonitorShade
         private bool SystemSuspended { get { return sessionBlocked || powerBlocked; } }
         private readonly uint settingsMessage = Native.RegisterWindowMessage("MonitorShade.ShowSettings.v1");
 
-        public SettingsForm(bool previewMode, bool automatic = true, bool legacyPreview = false)
+        public SettingsForm(bool previewMode, bool automatic = true, bool legacyPreview = false, bool diagnostic = false)
         {
             preview = previewMode;
             displayRecovery = new DisplayRecovery(watcher);
@@ -136,6 +138,7 @@ namespace MonitorShade
             if (!File.Exists(preferencesPath)) preferences.DeviceNames = Screen.AllScreens.Select(s => s.DeviceName).ToArray();
             displaySelection = new DisplaySelection(preferences);
             brightnessPage = new BrightnessPage(ui, preview ? new BrightnessPreferences() : preferences.Brightness, preferencesPath, preview);
+            if (!preview && !diagnostic) brightnessPage.EnableStartupBrightness();
             manualShade = new ManualShadePage(ui, preview ? new ManualShadePreferences() : preferences.ManualShade, preferencesPath, preview, delegate { return Handle; }, watcher);
             brightnessPage.BindingChanged += delegate { SetLayoutHook(); };
             appliedLayoutShortcuts = LayoutBindings.Normalize(preferences.LayoutShortcuts);
@@ -282,6 +285,7 @@ namespace MonitorShade
         private void SetLayoutHook()
         {
             if (preview) return;
+            ConfigureDisplayKeys();
             try
             {
                 if (!SystemSuspended && (appliedLayoutEnabled || brightnessPage.Binding.Enabled) && layoutHook == null)
@@ -293,6 +297,28 @@ namespace MonitorShade
                 Find<C.TextBlock>("LayoutStatus").Text = "";
             }
             catch (Exception e) { Find<C.TextBlock>("LayoutStatus").Text = "단축키를 시작할 수 없습니다: " + e.Message; }
+        }
+        private void ConfigureDisplayKeys()
+        {
+            if (exiting || diagnosing || SystemSuspended || !brightnessPage.WindowsBrightnessEnabled) {
+                StopDisplayKeys();
+                return;
+            }
+            if (displayKeys != null) return;
+            windowsBrightness = new WindowsBrightness(
+                delta => { if (CanAdjustDisplay()) brightnessPage.WindowsKey(delta); },
+                value => { if (CanAdjustDisplay()) brightnessPage.WindowsLevel(value); });
+            displayKeys = new DisplayBrightnessKeys(windowsBrightness.Key);
+            if (!displayKeys.Register(Handle))
+                Find<C.TextBlock>("ShortcutsStatus").Text = "키보드 화면 밝기 키를 등록하지 못했습니다.";
+            windowsBrightness.Start(Handle);
+        }
+        private bool CanAdjustDisplay()
+        { return !exiting && !diagnosing && !SystemSuspended && !IsDisposed && brightnessPage.WindowsBrightnessEnabled && DesktopAccess.Available(); }
+        private void StopDisplayKeys()
+        {
+            if (displayKeys != null) { displayKeys.Dispose(); displayKeys = null; }
+            if (windowsBrightness != null) { windowsBrightness.Dispose(); windowsBrightness = null; }
         }
         private bool ApplyCenterSettings()
         {
@@ -547,7 +573,7 @@ namespace MonitorShade
                 if (code == 0 && Preferences.Read(preferencesPath).SelectedDevices().Length > 0)
                 {
                     // Exercise the same hidden constructor and timer used by --autostart.
-                    using (SettingsForm probe = new SettingsForm(false, true))
+                    using (SettingsForm probe = new SettingsForm(false, true, false, true))
                     {
                         System.Diagnostics.Stopwatch deadline = System.Diagnostics.Stopwatch.StartNew();
                         while (!probe.watcher.Running && deadline.ElapsedMilliseconds < 6000)
@@ -645,6 +671,9 @@ namespace MonitorShade
         private void ThemeChanged(object sender, UserPreferenceChangedEventArgs e) { Dispatch(delegate { ApplyTheme(null); }); }
         protected override void WndProc(ref Message m)
         {
+            if ((m.Msg == 0xFF || m.Msg == 0xFE) && displayKeys != null) displayKeys.HandleMessage(m.Msg, m.LParam);
+            if (m.Msg == 0x218 && m.WParam.ToInt64() == 0x8013 && windowsBrightness != null)
+                windowsBrightness.Notification(m.LParam);
             if (m.Msg == settingsMessage || (m.Msg == 0x0312 && m.WParam.ToInt32() == 2)) { m.Msg = 0; OpenSettings(); return; }
             if (m.Msg == 0x0312 && m.WParam.ToInt32() == 1) { m.Msg = 0; Toggle(); return; }
             if (m.Msg == 0x0312 && (m.WParam.ToInt32() == 3 || m.WParam.ToInt32() == 4))
@@ -683,6 +712,7 @@ namespace MonitorShade
                 if (settingsHotkey && IsHandleCreated) Native.UnregisterHotKey(Handle, 2);
                 if (manualShade != null) { manualShade.Controller.Changed -= UpdateWatchingStatus; manualShade.Dispose(); }
                 watcher.Dispose();
+                StopDisplayKeys();
                 if (layoutHook != null) layoutHook.Dispose();
                 if (brightnessPage != null) brightnessPage.Dispose();
                 if (pageTransition != null) pageTransition.Dispose();
