@@ -3,7 +3,7 @@ name: macOS
 on:
   push:
     branches: [mac, codex/mac-build]
-    paths: ["macos/**", ".github/workflows/macos.yml"]
+    paths: ["macos/**", "source/web/**", "source/fonts/**", ".github/workflows/macos.yml"]
   pull_request:
     branches: [mac]
   workflow_dispatch:
@@ -35,6 +35,11 @@ jobs:
           defaults write com.apple.universalaccess increaseContrast -bool false
           "dist/Monitor Shade.app/Contents/MacOS/MonitorShade" --ui-test "$PWD/dist/ui"
           cat dist/ui/ui.txt
+          "dist/Monitor Shade.app/Contents/MacOS/MonitorShade" --web-test "$PWD/dist/web"
+          for binary in DisplayRepair MonitorCompatibility; do
+            xcrun lipo "dist/Monitor Shade.app/Contents/Helpers/$binary" -verify_arch arm64 x86_64
+          done
+          cp macos/RELEASE.md dist/RELEASE.md
       - name: Package app
         run: |
           ditto -c -k --sequesterRsrc --keepParent "dist/Monitor Shade.app" dist/MonitorShade-macOS.zip
@@ -67,6 +72,7 @@ jobs:
           "app/Monitor Shade.app/Contents/MacOS/MonitorShade" --self-test
           "app/Monitor Shade.app/Contents/MacOS/MonitorShade" --ui-test "$PWD/ui-macos27"
           cat ui-macos27/ui.txt
+          "app/Monitor Shade.app/Contents/MacOS/MonitorShade" --web-test "$PWD/ui-macos27/web"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,3 +80,25 @@ jobs:
           path: ui-macos27/
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/mac' && contains(github.event.head_commit.message, '[mac-release]')
+    needs: [build, verify-macos27]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MonitorShade-macOS
+          path: dist
+      - name: Publish the verified universal macOS package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+          version=$(python3 -c 'import plistlib,zipfile; print(plistlib.loads(zipfile.ZipFile("MonitorShade-macOS.zip").read("Monitor Shade.app/Contents/Info.plist"))["CFBundleShortVersionString"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release create "mac-v$version" --target "$GITHUB_SHA" --title "MonitorShade $version for macOS" --notes-file RELEASE.md --latest=false MonitorShade-macOS.zip SHA256SUMS.txt

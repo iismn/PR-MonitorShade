@@ -8,3 +8,4 @@ NSDictionary *DMReadBrightness(CGDirectDisplayID display);
 NSDictionary *DMWriteBrightness(CGDirectDisplayID display, int value);
 BOOL DMHardwareSelfTest(void);
 NS_ASSUME_NONNULL_END
+NSDictionary<NSString *, id> * _Nonnull DMReadCapabilities(CGDirectDisplayID display);

@@ -1,6 +1,6 @@
 # MonitorShade for macOS
 
-Native SwiftUI/AppKit app. macOS 14 or later. Apple silicon and Intel executable.
+AppKit, SwiftUI and a bundled WebKit settings interface. macOS 14 or later. Apple silicon and Intel executable.
 
 ## Build
 
@@ -40,7 +40,7 @@ Existing profiles retain input-idle mode. Mouse activity affects its display; ke
 
 With wallpaper exclusion, the capture filter includes normal application windows and excludes MonitorShade, desktop wallpaper and empty background areas around smaller windows. Without exclusion, the full display is sampled while MonitorShade's own windows are excluded. Protected content and unusual window layers may not appear in the capture.
 
-Capture errors stop automatic blanking for the affected display. Sleep, session changes and display reconfiguration clear overlays and restart idle intervals. Settings pause automatic blanking while visible. Built-in and mirrored screens are excluded from OLED protection. Manual blanking wakes on mouse entry, with an exit/re-entry required when the pointer was already inside that display.
+Capture errors stop automatic blanking for the affected display. Sleep, session changes and display reconfiguration clear overlays and restart idle intervals. Monitoring continues with settings open. Idle dimming restores its previous hardware level from an atomic recovery file after interruption. Built-in and mirrored screens are excluded from OLED protection. Manual blanking wakes on mouse entry, with an exit/re-entry required when the pointer was already inside that display.
 
 ## Window control
 
@@ -48,7 +48,7 @@ Carbon registers only the configured key combinations. Window movement uses Acce
 
 ## Hardware support
 
-The inherited external DDC transport uses Apple silicon's IOAVService/DCP path. An Intel build includes the UI, profiles and window tools; external hardware brightness may be unavailable there. Some adapters, DisplayLink connections and monitor/HDR modes also block DDC/CI. Rotation, display metadata and built-in brightness use dynamically loaded macOS APIs inherited from the supplied app; macOS updates can affect them.
+The external DDC transport uses Apple silicon's IOAVService/DCP path. An Intel build includes the UI, profiles and window tools; external hardware brightness may be unavailable there. Some adapters, DisplayLink connections and monitor/HDR modes also block DDC/CI. Rotation, display metadata and built-in brightness use dynamically loaded macOS APIs inherited from the supplied app; macOS updates can affect them.
 
 The app does not need Edge, WebView2, .NET or a browser runtime. Its panels use NSVisualEffectView for live blur. The distributed app is ad-hoc signed and is not Apple notarized.
 
@@ -66,8 +66,16 @@ The app does not need Edge, WebView2, .NET or a browser runtime. Its panels use 
 
 `.github/workflows/macos.yml` builds on a Mac runner, checks the universal binary and signature, runs self-tests, renders the UI and packages a ZIP. Hardware-specific operations require validation on the user's Mac and monitors.
 
-## Interface
+## Interface and recovery
 
-The sidebar and detail view share one full-window desktop backdrop and time palette. Navigation has no separate opaque panel. Search, hover states, keyboard navigation and the sidebar visibility control are retained. Brightness sync and the linked brightness controls use native clear Liquid Glass on macOS 26 or later. Content cards use translucent tint layers over the shared native desktop blur, with a soft highlight along their edges. They do not add a separate dark material. Reduce Transparency uses an opaque system surface for readability. The linked card blends green daytime colors into orange, pink and pale gray in the evening. Its dot readout is 20% smaller than 1.18.1, with larger white dots and two soft glow layers. The native window backdrop stays live when the window moves.
+The main window uses the shared HTML, styles, scripts and bundled fonts from the Windows branch. `mac.js` adapts the controls for WebKit and provides the same time palettes. `WebConsole.swift` maps local messages to native actions. The menu bar still opens the original SwiftUI display setup editor. The hardware-free web test renders six pages in two palettes and exercises the settings bridge.
 
-The design follows Apple's [Materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials) and [macOS 27 design updates](https://developer.apple.com/videos/play/wwdc2026/289/), with the soft gradients and dot readout from the supplied [visual reference](https://www.instagram.com/p/DeKDxK1MhzI/). System Reduce Transparency and Increase Contrast settings affect the materials. Page transitions honor Reduce Motion.
+```sh
+"dist/Monitor Shade.app/Contents/MacOS/MonitorShade" --web-test "$PWD/dist/web"
+```
+
+`BrightnessControl.swift` serializes pending changes, tracks normal levels by display identity and journals temporary dimming in `IdleRecovery.json` before a hardware write. Built-in brightness changes can drive the linked external displays. Keyboard behavior depends on macOS function key settings.
+
+**General → M4Pro multi-monitor compatibility** is opt-in. Its per-user launch agent runs the bundled `MonitorCompatibility` helper at login. It watches display, dock and wake notifications and checks periodically for missed events. The `DisplayRepair` helper requires two active dock connectors, one recognized PG27UCWM, a two-pipeline allocation and the supported EDID layout. It generates the temporary override in memory. No panel dump or serial number ships in the app. A failed second connection triggers rollback. Turning off compatibility unloads the agent without blanking a working pair. Disable it before removing the app or changing its location.
+
+The Mac release job runs on a push to `mac` with `[mac-release]` in the commit message after both verification jobs succeed. It publishes a `mac-v` tag from the version in the built app and leaves the Windows release selection unchanged.

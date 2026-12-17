@@ -20,6 +20,15 @@ import SwiftUI
         func check(_ valid: @autoclosure () -> Bool, _ name: String) {
             precondition(valid(),name); passed += 1; print("PASS: \(name)")
         }
+        check(BrightnessRules.step([40,60],by:5,linked:true)==[65,65],"Linked brightness increases from the brighter screen")
+        check(BrightnessRules.step([40,60],by:-5,linked:true)==[35,35],"Linked brightness decreases from the dimmer screen")
+        check(BrightnessRules.step([0,98],by:5,linked:false)==[5,100],"Independent levels clamp at 100")
+        check(BrightnessRules.step([],by:-1,linked:true).isEmpty,"No brightness writes without targets")
+        check(ConsoleKeys.layoutData(MacShortcut.defaults).count==6,"All layout keys map into settings")
+        check(ConsoleKeys.modifiers.allSatisfy{ConsoleKeys.mask(ConsoleKeys.carbon($0))==$0},"Modifier combinations round-trip")
+        check(Set(ConsoleKeys.keys.values).count==ConsoleKeys.keys.count,"Mac key mapping is unambiguous")
+        let dim = ScreenProtectionSettings(enabled:true,seconds:86400,mode:"input",idleEnabled:true,idlePercent:0,idleSeconds:45)
+        check(try! JSONDecoder().decode(ScreenProtectionSettings.self,from:JSONEncoder().encode(dim))==dim,"Independent idle dim and zero-percent blackout persist")
         let areas = [CGRect(x:0,y:0,width:3840,height:2120),CGRect(x:-2160,y:-628,width:2160,height:3780),CGRect(x:200,y:500,width:1440,height:875)]
         for area in areas {
             for action in ShortcutAction.allCases.filter(\.isWindowAction) {

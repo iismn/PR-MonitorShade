@@ -137,7 +137,7 @@ private struct ConsoleSidebar: View {
                     if pages.isEmpty { Text("검색 결과 없음").font(.callout).foregroundStyle(.secondary).padding(.vertical,12) }
                 }.padding(.horizontal,12)
             }
-            Text("macOS · 1.18.3").font(.caption2).foregroundStyle(.secondary).padding(.horizontal,16)
+            Text("macOS · 1.18.14").font(.caption2).foregroundStyle(.secondary).padding(.horizontal,16)
         }.padding(.top,22).padding(.bottom,14)
             .onMoveCommand { direction in
                 guard !pages.isEmpty else { return }
@@ -467,7 +467,7 @@ struct LayoutConsolePage: View {
                 Text(preferences.shortcuts.first(where:{$0.action == action})?.label ?? "—").font(.system(.body,design:.monospaced)).foregroundStyle(.secondary)
             }.consoleCard()
         }
-        Stepper("중앙 16:9 창 너비: \(preferences.centerPercent)%",value:$preferences.centerPercent,in:30...95).consoleCard()
+        Stepper("중앙 16:9 창 너비: \(preferences.centerPercent)%",value:$preferences.centerPercent,in:10...100).consoleCard()
         Button("단축키 설정") { preferences.page = .shortcuts }.buttonStyle(.link)
     }
 }
@@ -516,6 +516,7 @@ struct GeneralConsolePage: View {
                 Button("로그인 항목 열기") { SMAppService.openSystemSettingsLoginItems() }
             }
             Toggle("모니터 연결 시 저장 환경 복구",isOn:$store.autoRestore)
+            Toggle("M4Pro 멀티모니터 호환성",isOn:Binding(get:{store.compatibilityEnabled},set:store.setCompatibility)).toggleStyle(.checkbox)
         }.toggleStyle(.switch).controlSize(.small).consoleCard()
         HStack {
             Label("창 배치",systemImage:"macwindow")
@@ -540,7 +541,7 @@ struct HelpConsolePage: View {
                 Text("내장 화면은 macOS 밝기 API, 외부 화면은 DDC/CI를 사용합니다. 밝기 동기화에서 40%·60%를 5% 높이면 65%·65%, 낮추면 35%·35%가 됩니다. 동기화를 끈 단축키는 마우스가 있는 모니터를 조절합니다. 케이블·독·HDR·모니터 OSD에 따라 외부 밝기 제어가 제한될 수 있습니다.").padding(.top,10)
             }
             DisclosureGroup("화면 보호") {
-                Text("입력 모드는 화면별 마우스·키보드 유휴 시간을 봅니다. 화면 내용 변화 모드는 화면 기록 권한을 사용해 메모리에서 프레임을 비교합니다. 배경화면 제외를 켜면 일반 앱 창만 비교하며 앱 창 뒤로 드러나는 배경도 제외합니다. 캡처 이미지를 저장하거나 전송하지 않습니다. 마우스가 있는 화면은 자동으로 가리지 않습니다. 설정 창을 닫으면 감시가 재개됩니다.").padding(.top,10)
+                Text("입력 모드는 화면별 마우스·키보드 유휴 시간을 봅니다. 화면 내용 변화 모드는 화면 기록 권한을 사용해 메모리에서 프레임을 비교합니다. 배경화면 제외를 켜면 일반 앱 창만 비교하며 앱 창 뒤로 드러나는 배경도 제외합니다. 캡처 이미지를 저장하거나 전송하지 않습니다. 마우스가 있는 화면은 자동으로 가리지 않습니다. 설정 창이 열려 있는 동안에도 감시합니다.").padding(.top,10)
             }
             DisclosureGroup("강제 가림") {
                 Text("같은 단축키를 다시 누르거나 마우스가 화면에 들어오면 해제됩니다. 가릴 때 마우스가 이미 그 화면에 있었다면 밖으로 나갔다가 다시 들어오세요. 절전·잠금·화면 재연결 시 강제 가림을 해제합니다. 메뉴 막대의 ‘모든 화면 다시 표시’로도 해제할 수 있습니다.").padding(.top,10)

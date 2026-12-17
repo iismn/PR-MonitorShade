@@ -195,3 +195,53 @@ BOOL DMHardwareSelfTest(void) {
     NSCAssert(!parseReply(response,&c,&m), @"Reject unsupported VCP");
     return YES;
 }
+
+// MCCS capabilities request (0xf3) and reply (0xe3), read in bounded chunks.
+// The EDID's CTA HDR block describes desired content levels, never live luminance.
+NSDictionary<NSString *,id> *DMReadCapabilities(CGDirectDisplayID display) {
+    uint32_t chip=0x37;
+    AVService service=transport(display,&chip);
+    if(!service)return @{};
+    NSMutableDictionary *out=[NSMutableDictionary dictionary];
+    IOReturn (*copyEDID)(AVService,CFDataRef*)=dlsym(RTLD_DEFAULT,"IOAVServiceCopyEDID");
+    CFDataRef ref=NULL;
+    if(copyEDID && copyEDID(service,&ref)==0 && ref) {
+        const uint8_t *data=CFDataGetBytePtr(ref);
+        for(CFIndex start=128;start+128<=CFDataGetLength(ref);start+=128) {
+            const uint8_t *p=data+start;
+            if(p[0]!=2||p[2]>127)continue;
+            for(unsigned i=4;i<p[2];) {
+                unsigned n=p[i]&31;
+                if(i+n>=p[2])break;
+                if(p[i]>>5==7 && n>=4 && p[i+1]==6) {
+                    if(p[i+4])out[@"peakNits"]=@(lround(50*exp2(p[i+4]/32.0)));
+                    if(n>=5 && p[i+5])out[@"fullFrameNits"]=@(lround(50*exp2(p[i+5]/32.0)));
+                }
+                i+=n+1;
+            }
+        }
+        CFRelease(ref);
+    }
+    NSMutableData *buffer=[NSMutableData data];
+    for(int attempt=0;attempt<40;attempt++) {
+        unsigned offset=(unsigned)buffer.length;
+        uint8_t request[5]={0x83,0xf3,offset>>8,offset&255,0x6e^0x51};
+        for(unsigned i=0;i<4;i++)request[4]^=request[i];
+        if(avWrite(service,chip,0x51,request,5))break;
+        usleep(60000);
+        uint8_t response[38]={0};
+        if(avRead(service,chip,0x51,response,sizeof(response)))break;
+        unsigned length=response[1]&127;
+        if(response[0]!=0x6e||response[2]!=0xe3||length<=3||length>35||
+           (unsigned)((response[3]<<8)|response[4])!=offset)break;
+        uint8_t checksum=0x50;
+        for(unsigned i=0;i<length+3;i++)checksum^=response[i];
+        if(checksum)break;
+        [buffer appendBytes:response+5 length:length-3];
+        if(length<35)break;
+    }
+    NSString *str=[[NSString alloc] initWithData:buffer encoding:NSASCIIStringEncoding];
+    if(str.length)out[@"capabilities"]=str;
+    CFRelease(service);
+    return out;
+}

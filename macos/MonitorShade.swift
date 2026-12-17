@@ -104,7 +104,7 @@ struct Profile: Codable, Identifiable {
     var monitors: [Monitor]
     var screenProtection = ScreenProtectionSettings()
     func validate() throws {
-        guard version == 1, (1...3600).contains(screenProtection.seconds), ["input","content"].contains(screenProtection.mode),
+        guard version == 1, (1...86400).contains(screenProtection.seconds), (0...100).contains(screenProtection.idlePercent), (1...86400).contains(screenProtection.idleSeconds), ["input","content"].contains(screenProtection.mode),
               screenProtection.selectedUUIDs.map({ $0.count <= 32 && Set($0).count == $0.count && $0.allSatisfy { UUID(uuidString:$0) != nil } }) ?? true,
               screenProtection.selectedUUIDs.map({ selected in selected.allSatisfy { id in monitors.contains { $0.uuid == id } } }) ?? true,
               UUID(uuidString:id) != nil,
@@ -233,6 +233,8 @@ struct BrightnessState {
 @MainActor
 final class MonitorStore: ObservableObject {
     let oled = OLEDProtection()
+    lazy var levels = BrightnessControl(self)
+    @Published var compatibilityEnabled = false
     let preferences: MacPreferences
     let previewMode: Bool
     @Published var monitors: [Monitor] = []
@@ -273,11 +275,15 @@ final class MonitorStore: ObservableObject {
             } catch { reportError("화면 보호 설정 저장 실패: \(error.localizedDescription)") }
         } else {
             unsavedScreenProtection = settings; oled.configure(settings)
+            if !previewMode {
+                preferences.defaults.set(try? JSONEncoder().encode(settings),forKey:"protectionDefaults")
+                preferences.defaults.set(settings.selectedUUIDs.map { ids in monitors.filter{ids.contains($0.uuid)}.map(\.stableKey) },forKey:"protectionKeys")
+            }
         }
         writeDiagnostics()
     }
     var externalMonitors: [Monitor] { monitors.filter { !$0.builtIn } }
-    var brightnessTargets: [Monitor] { brightnessCapableMonitors(monitors,states:brightness) }
+    var brightnessTargets: [Monitor] { brightnessCapableMonitors(monitors,states:brightness).filter(levels.selected) }
     var brightnessReading: Bool { monitors.contains { brightness[$0.uuid]?.busy != false } }
 
     @Published var brightness: [String:BrightnessState] = [:]
@@ -325,7 +331,10 @@ final class MonitorStore: ObservableObject {
     func start() {
         if previewMode { MacVerification.populate(self); return }
         oled.onChange = { [weak self] in self?.objectWillChange.send(); self?.writeDiagnostics() }
+        compatibilityEnabled = CompatibilityAgent.enabled
+        oled.onIdle = { [weak self] ids in self?.levels.idle(ids) }
         oled.start()
+        levels.startMedia()
         refresh()
         detectEnvironment()
         topology = topologyKey(monitors)
@@ -373,7 +382,7 @@ final class MonitorStore: ObservableObject {
         if monitors.isEmpty { status = "연결된 모니터를 찾지 못했습니다. 화면이 켜진 상태에서 다시 시도하세요." }
     }
     func reload() {
-        guard !busy, !brightnessBusy else { return }
+        guard !busy, !brightnessBusy, !brightnessReading else { return }
         errorMessage = nil
         refresh(); Task { await readBrightness(); writeDiagnostics() }
     }
@@ -396,8 +405,16 @@ final class MonitorStore: ObservableObject {
             if !profileLoadFailed { status = "‘\(matched.name)’ 환경을 인식했습니다." }
         } else {
             selectedProfileID = ""
-            unsavedScreenProtection = ScreenProtectionSettings()
-            oled.configure(ScreenProtectionSettings())
+            if let data=preferences.defaults.data(forKey:"protectionDefaults"),
+               var saved=try? JSONDecoder().decode(ScreenProtectionSettings.self,from:data) {
+                if let keys=preferences.defaults.stringArray(forKey:"protectionKeys") {
+                    saved.selectedUUIDs=monitors.filter{keys.contains($0.stableKey)}.map(\.uuid)
+                }
+                unsavedScreenProtection=saved
+            } else {
+                unsavedScreenProtection = ScreenProtectionSettings(enabled:true,seconds:120,mode:"content")
+            }
+            oled.configure(unsavedScreenProtection)
             if !profileLoadFailed { status = "저장되지 않은 모니터 조합입니다. 이름을 정해 목록에 추가하세요." }
         }
     }
@@ -445,7 +462,7 @@ final class MonitorStore: ObservableObject {
         let values = monitors.map { monitor -> Monitor in
             var item = monitor
             item.brightness = library.matching(monitors)?.monitors.first(where:{$0.sameHardware(as:item)})?.brightness
-            if let value = brightness[item.uuid], value.supported && !value.busy { item.brightness = Int(value.percent.rounded()) }
+            if let value = brightness[item.uuid], value.supported && !value.busy { item.brightness = levels.normalLevel(item) ?? Int(value.percent.rounded()) }
             return item
         }
         do {
@@ -592,6 +609,11 @@ final class MonitorStore: ObservableObject {
             return false
         }
     }
+    func capabilityInfo(_ id:UInt32) async -> [String:Any] {
+        await withCheckedContinuation { c in
+            brightnessQueue.async { c.resume(returning:DMReadCapabilities(id)) }
+        }
+    }
     func readHardwareBrightness(_ id: UInt32) async -> [AnyHashable:Any] {
         await withCheckedContinuation { continuation in
             brightnessQueue.async { continuation.resume(returning:DMReadBrightness(id)) }
@@ -611,37 +633,20 @@ final class MonitorStore: ObservableObject {
                 brightness[monitor.uuid] = BrightnessState(busy:false,message:result["error"] as? String ?? "밝기 응답 없음")
             }
         }
+        levels.connected()
         updateGroupLevel()
         writeDiagnostics()
     }
     func updateGroupLevel() {
         guard !brightnessBusy else { return }
-        let values = brightnessTargets.compactMap { brightness[$0.uuid]?.percent }
+        let values = brightnessTargets.map {Double(levels.level($0))}
         if !values.isEmpty { groupPercent = (values.reduce(0,+)/Double(values.count)).rounded() }
     }
     func changeGroupBrightness() {
-        let targets = brightnessTargets
-        let level = Int(groupPercent.rounded())
-        guard !busy, !brightnessBusy, !brightnessReading, !targets.isEmpty, (0...100).contains(level) else { return }
-        let saveID = profile?.matches(monitors) == true ? profile?.id : library.matching(monitors)?.id
-        errorMessage = nil
-        brightnessBusy = true
-        Task {
-            var failed = monitors.filter { brightness[$0.uuid]?.supported != true }.map { $0.label(in:monitors) }
-            for monitor in targets {
-                if !(await sendBrightness(monitor,percent:level,saveTo:saveID)) { failed.append(monitor.label(in:monitors)) }
-            }
-            brightnessBusy = false; updateGroupLevel()
-            if failed.isEmpty { status = "밝기를 \(level)%로 조절했습니다." }
-            else { reportError("밝기 적용 확인 필요: " + failed.joined(separator:", ")) }
-            writeDiagnostics()
-        }
+        levels.adjust(id:"master",value:Int(groupPercent.rounded()))
     }
     func changeBrightness(_ monitor: Monitor, percent: Int) {
-        if linkedBrightness { groupPercent = Double(percent); changeGroupBrightness(); return }
-        guard !busy, !brightnessBusy else { return }
-        let saveID = profile?.matches(monitors) == true ? profile?.id : library.matching(monitors)?.id
-        Task { _ = await sendBrightness(monitor,percent:percent,saveTo:saveID); updateGroupLevel(); writeDiagnostics() }
+        levels.adjust(id:monitor.uuid,value:percent)
     }
     func sendBrightness(_ monitor: Monitor, percent: Int, saveTo profileID: String?) async -> Bool {
         if previewMode {
@@ -899,7 +904,7 @@ struct OLEDProtectionPanel: View {
                         .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width:64)
                         .accessibilityLabel("OLED 화면 보호 대기 시간(초)")
                     Text("초").foregroundStyle(.secondary)
-                    Stepper("대기 시간",value:seconds,in:1...3600).labelsHidden().help("1~3600초")
+                    Stepper("대기 시간",value:seconds,in:1...86400).labelsHidden().help("1~86400초")
                 }
             }
         }.displaySurface().disabled(store.busy)
@@ -1125,6 +1130,8 @@ struct SaveProfileView: View {
 final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
     var window: NSWindow!
     var statusItem: NSStatusItem!
+    var web: WebConsole!
+    var profilesWindow:NSWindow?
     let store = MonitorStore()
     lazy var integration = MacIntegration(store:store)
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -1141,7 +1148,11 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.toolbarStyle = .unified
         window.minSize = NSSize(width:920,height:680)
-        window.contentViewController = NSHostingController(rootView:ConsoleView(store:store,integration:integration))
+        web = WebConsole(store:store,integration:integration)
+        web.openProfiles = { [weak self] in self?.showProfiles() }
+        window.contentViewController = web
+        window.titleVisibility = .hidden
+        for item in [NSWindow.ButtonType.closeButton,.miniaturizeButton,.zoomButton] {window.standardWindowButton(item)?.isHidden=true}
         window.delegate = self
         if let visible = NSScreen.main?.visibleFrame {
             window.setContentSize(NSSize(width:min(1000,visible.width-48),height:min(820,visible.height-72)))
@@ -1151,6 +1162,8 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
         statusItem.button?.image = NSImage(systemSymbolName:"display.2",accessibilityDescription:"Monitor Shade")
         let statusMenu = NSMenu()
         statusMenu.addItem(withTitle:"Monitor Shade 열기",action:#selector(showWindow),keyEquivalent:"").target = self
+        statusMenu.addItem(withTitle:"모니터 환경…",action:#selector(showProfiles),keyEquivalent:"").target = self
+        statusMenu.addItem(withTitle:"자동 감시 켜기/끄기",action:#selector(toggleWatch),keyEquivalent:"").target = self
         statusMenu.addItem(withTitle:"현재 환경 저장",action:#selector(save),keyEquivalent:"").target = self
         statusMenu.addItem(withTitle:"저장한 환경 복구",action:#selector(restore),keyEquivalent:"").target = self
         statusMenu.addItem(.separator())
@@ -1161,21 +1174,31 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
         store.start()
         integration.showSettings = { [weak self] in self?.showWindow() }
         integration.start()
+        if CommandLine.arguments.contains("--general") {settings();return}
         if CommandLine.arguments.contains("--settings") || (!store.preferences.startHidden && !CommandLine.arguments.contains("--background") && !wasLaunchedAtLogin()) { showWindow() }
     }
     func wasLaunchedAtLogin() -> Bool {
         guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
         return event.paramDescriptor(forKeyword:keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
-    @objc func showWindow() { store.oled.setSettingsVisible(true); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true) }
-    @objc func save() { store.preferences.page = .displays; showWindow(); store.saveCurrent() }
-    @objc func settings() { store.preferences.page = .general; showWindow() }
+    @objc func showWindow() {window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true);web.refresh()}
+    @objc func showProfiles() {
+        store.preferences.page = .displays
+        if profilesWindow==nil {
+            let w=NSWindow(contentRect:NSRect(x:0,y:0,width:1040,height:790),styleMask:[.titled,.closable,.resizable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
+            w.title="Monitor Shade";w.isReleasedWhenClosed=false;w.isOpaque=false;w.backgroundColor = .clear
+            w.titlebarAppearsTransparent=true
+            w.contentViewController=NSHostingController(rootView:ConsoleView(store:store,integration:integration))
+            w.center();profilesWindow=w
+        }
+        profilesWindow?.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
+    }
+    @objc func toggleWatch(){integration.perform(.pause)}
+    @objc func save() { showProfiles(); store.saveCurrent() }
+    @objc func settings() { showWindow(); web.navigate("General") }
     @objc func restore() { store.restoreNow() }
     @objc func revealScreens() { store.oled.revealAll() }
-    func windowWillClose(_ notification: Notification) { store.oled.setSettingsVisible(false) }
-    func windowDidMiniaturize(_ notification: Notification) { store.oled.setSettingsVisible(false) }
-    func windowDidDeminiaturize(_ notification: Notification) { store.oled.setSettingsVisible(true) }
-    func applicationWillTerminate(_ notification: Notification) { integration.stop(); store.oled.stop() }
+    func applicationWillTerminate(_ notification: Notification) { integration.stop(); store.oled.stop(); store.levels.stop() }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool) -> Bool { showWindow(); return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { false }
 }
@@ -1183,8 +1206,16 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
 @main
 struct MonitorShade {
     @MainActor static func main() {
+        if let index = CommandLine.arguments.firstIndex(of:"--web-test"),CommandLine.arguments.indices.contains(index+1) {
+            WebTests.run(path:CommandLine.arguments[index+1]);return
+        }
         if let index = CommandLine.arguments.firstIndex(of:"--ui-test"), CommandLine.arguments.indices.contains(index+1) {
             MacVerification.runUI(path:CommandLine.arguments[index+1]); return
+        }
+        if CommandLine.arguments.contains("--compatibility-on") || CommandLine.arguments.contains("--compatibility-off") {
+            do { try CompatibilityAgent.set(CommandLine.arguments.contains("--compatibility-on")) }
+            catch {print(error.localizedDescription);exit(1)}
+            return
         }
         if CommandLine.arguments.contains("--self-test") {
             MacVerification.runLogic()
@@ -1286,7 +1317,7 @@ struct MonitorShade {
             idle.reset([],at:300)
             precondition(idle.expired(at:400,after:1).isEmpty)
             precondition(ScreenProtectionSettings().seconds == 30 && !ScreenProtectionSettings().enabled)
-            precondition(ScreenProtectionSettings.validSeconds(0) == 1 && ScreenProtectionSettings.validSeconds(4000) == 3600)
+            precondition(ScreenProtectionSettings.validSeconds(0) == 1 && ScreenProtectionSettings.validSeconds(90000) == 86400)
             var oledHome = home; oledHome.screenProtection = ScreenProtectionSettings(enabled:true,seconds:30)
             let oledLibrary = ProfileLibrary(profiles:[oledHome,office])
             let oledReloaded = try! JSONDecoder().decode(ProfileLibrary.self,from:JSONEncoder().encode(oledLibrary))

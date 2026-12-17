@@ -7,10 +7,13 @@ struct ScreenProtectionSettings: Codable, Equatable {
     var mode = "input"
     var ignoreWallpaper = true
     var selectedUUIDs: [String]?
-    static func validSeconds(_ value: Int) -> Int { min(3600, max(1, value)) }
+    var idleEnabled = false
+    var idlePercent = 10
+    var idleSeconds = 60
+    static func validSeconds(_ value: Int) -> Int { min(86400, max(1, value)) }
 }
 extension ScreenProtectionSettings {
-    enum CodingKeys: String, CodingKey { case enabled, seconds, mode, ignoreWallpaper, selectedUUIDs }
+    enum CodingKeys: String, CodingKey { case enabled, seconds, mode, ignoreWallpaper, selectedUUIDs, idleEnabled, idlePercent, idleSeconds }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy:CodingKeys.self)
         enabled = try values.decodeIfPresent(Bool.self,forKey:.enabled) ?? false
@@ -18,6 +21,9 @@ extension ScreenProtectionSettings {
         // Existing Mac profiles keep the permission-free input-idle behavior.
         mode = try values.decodeIfPresent(String.self,forKey:.mode) ?? "input"
         ignoreWallpaper = try values.decodeIfPresent(Bool.self,forKey:.ignoreWallpaper) ?? true
+        idleEnabled = try values.decodeIfPresent(Bool.self,forKey:.idleEnabled) ?? false
+        idlePercent = try values.decodeIfPresent(Int.self,forKey:.idlePercent) ?? 10
+        idleSeconds = try values.decodeIfPresent(Int.self,forKey:.idleSeconds) ?? 60
         selectedUUIDs = try values.decodeIfPresent([String].self,forKey:.selectedUUIDs)
     }
 }
@@ -69,7 +75,9 @@ final class OLEDProtection {
     private let content = ContentChangeMonitor()
     private var forced = Set<CGDirectDisplayID>()
     private var needsPointerExit = Set<CGDirectDisplayID>()
-    private var settingsVisible = false
+    var onIdle: ((Set<UInt32>)->Void)?
+    private var inputs = DisplayIdleTimers()
+    func userAdjusted(_ id:UInt32) {inputs.activity(on:id,at:ProcessInfo.processInfo.systemUptime)}
     private var running = false
     private var idle = DisplayIdleTimers()
     private var screens: [CGDirectDisplayID: NSScreen] = [:]
@@ -89,6 +97,7 @@ final class OLEDProtection {
         content.onFrame = { [weak self] id, changed in
             guard let self, changed else { return }
             idle.activity(on:id,at:ProcessInfo.processInfo.systemUptime)
+            if settings.idlePercent==0 && settings.idleEnabled && inputs.expired(at:ProcessInfo.processInfo.systemUptime,after:Double(settings.idleSeconds)).contains(id) {return}
             if !forced.contains(id), let shield = shields.removeValue(forKey:id) { shield.close(); onChange?() }
         }
         content.onStatus = { [weak self] in self?.onChange?() }
@@ -154,19 +163,16 @@ final class OLEDProtection {
         for shield in shields.values { shield.close() }
         shields.removeAll()
         forced.removeAll(); needsPointerExit.removeAll()
+        inputs.reset(Array(screens.keys),at:ProcessInfo.processInfo.systemUptime)
+        onIdle?([])
         idle.reset(Array(screens.keys), at: ProcessInfo.processInfo.systemUptime)
         lastPointer = NSEvent.mouseLocation
         lastKeyboardEvents = keyboardEvents()
         updateCapture()
         onChange?()
     }
-    func setSettingsVisible(_ visible: Bool) {
-        settingsVisible = visible
-        if visible { revealAll() }
-        else { idle.reset(Array(screens.keys),at:ProcessInfo.processInfo.systemUptime); updateCapture() }
-    }
     private func updateCapture() {
-        if running && enabled && settings.mode == "content" && !suspended && !settingsVisible {
+        if running && enabled && settings.mode == "content" && !suspended {
             content.start(ids:Set(screens.keys),ignoreWallpaper:settings.ignoreWallpaper)
         } else { content.stop() }
     }
@@ -216,6 +222,7 @@ final class OLEDProtection {
         let id = displayUnderPointer()
         for waiting in Array(needsPointerExit) where waiting != id { needsPointerExit.remove(waiting) }
         let clicked = event.map { [.leftMouseDown,.rightMouseDown,.otherMouseDown].contains($0.type) } ?? false
+        inputs.pointerActivity(on:id,clicked:clicked,at:ProcessInfo.processInfo.systemUptime)
         idle.pointerActivity(on:id,clicked:clicked,at:ProcessInfo.processInfo.systemUptime)
         guard let id else { return }
         if forced.contains(id) {
@@ -233,11 +240,20 @@ final class OLEDProtection {
         let keyboard = keyboardEvents()
         if keyboard != lastKeyboardEvents {
             lastKeyboardEvents = keyboard
-            idle.keyboardActivity(pointerDisplay:displayUnderPointer(),at:ProcessInfo.processInfo.systemUptime)
+            let now=ProcessInfo.processInfo.systemUptime
+            if let screen=NSScreen.main, let id=(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value {
+                idle.activity(on:id,at:now);inputs.activity(on:id,at:now)
+            } else {
+                idle.keyboardActivity(pointerDisplay:displayUnderPointer(),at:now)
+                inputs.keyboardActivity(pointerDisplay:displayUnderPointer(),at:now)
+            }
         }
-        var expired = enabled && !settingsVisible ? idle.expired(at: ProcessInfo.processInfo.systemUptime, after: Double(seconds)) : []
+        var expired = enabled ? idle.expired(at: ProcessInfo.processInfo.systemUptime, after: Double(seconds)) : []
         if let pointer = displayUnderPointer() { expired.remove(pointer) }
         if settings.mode == "content" { expired = expired.filter { content.isReceiving($0) } }
+        let dimmed = enabled && settings.idleEnabled ? inputs.expired(at:ProcessInfo.processInfo.systemUptime,after:Double(settings.idleSeconds)) : []
+        if settings.idlePercent == 0 {expired.formUnion(dimmed)}
+        onIdle?(settings.idlePercent==0 ? [] : dimmed)
         var changed = false
         for id in Array(shields.keys) where !expired.contains(id) && !forced.contains(id) {
             shields.removeValue(forKey:id)?.close(); changed = true

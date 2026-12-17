@@ -11,7 +11,8 @@
     help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.5 8.5a2.5 2.5 0 0 1 5 .5c0 2-2.5 2-2.5 4m0 3v.1"/>',
     link: '<path d="M9 7H7a5 5 0 0 0 0 10h2m6-10h2a5 5 0 0 1 0 10h-2M8 12h8"/>',
     refresh: '<path d="M20 4v6h-6M20 10a8 8 0 1 0-.5 7"/>',
-    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>'
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+    exit: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m4-13 5 5-5 5M8 12h11"/>'
   };
   $$('[data-icon]').forEach(e => { e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icons[e.dataset.icon] + '</svg>'; });
   const host = window.chrome?.webview;
@@ -55,12 +56,12 @@
     if (e._target === target) return;
     const from = Number(e._value ?? target); e._target = target;
     cancelAnimationFrame(e._frame);
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = (window.macUpdate && (document.hidden || state?.preview)) || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const start = performance.now();
     // A frame timestamp can predate a host message received during that frame.
     // Clamp both ends so a 0 → 100 change never produces a negative dot glyph.
     const frame = now => { const t = reduced ? 1 : Math.max(0, Math.min(1, (now - start) / 190)); e._value = from + (target - from) * (1 - Math.pow(1 - t, 3)); safeText(e, Math.round(e._value)); if (e.id === 'masterPercent') drawDotNumber(Math.round(e._value)); if (t < 1) e._frame = requestAnimationFrame(frame); };
-    e._frame = requestAnimationFrame(frame);
+    if (reduced) frame(start); else e._frame = requestAnimationFrame(frame);
   }
   const ns = 'http://www.w3.org/2000/svg';
   // Original 5×7 dot glyphs: no remote font or image, sharp at every Windows DPI.
@@ -139,11 +140,17 @@
       safeText($('.monitor-model', card), m.name + ' · ' + t(m.height > m.width ? '세로' : '가로'));
       $('.monitor-linked', card).title = t('함께 조절 대상');
       $('input[type=checkbox]', card).checked = m.selected;
+      $('input[type=checkbox]', card).disabled = !m.supported;
       $('input[type=checkbox]', card).setAttribute('aria-label', t(name) + ' · ' + t('함께 조절 대상'));
       const slider = $('input[type=range]', card); slider.disabled = !m.supported; slider.setAttribute('aria-label', t(name) + ' · ' + t('밝기')); range(slider, m.percent);
-      animateNumber($('.number', card), m.percent); safeText($('.monitor-error', card), t(m.status || (m.supported ? '' : 'DDC/CI 연결을 확인하세요.')));
+      if (m.supported) animateNumber($('.number', card), m.percent);
+      $('.monitor-percent', card).hidden = !m.supported;
+      card.classList.toggle('ddc-unavailable', !m.supported);
+      safeText($('.monitor-error', card), t(m.status || (m.supported ? '' : 'DDC/CI 연결을 확인하세요.')));
       $('.monitor-error', card).hidden = !$('.monitor-error', card).textContent;
-      safeText($('.ddc-label', card), m.supported ? 'DDC/CI' : t('연결 확인'));
+      safeText($('.ddc-label', card), m.supported ? 'DDC/CI' : t(m.status === 'DDC/CI 밝기 지원 확인 중…' ? '확인 중…' : 'DDC/CI 사용 불가'));
+      // Keep physical order after a display is inserted to the left of existing cards.
+      if (container.children[index] !== card) container.insertBefore(card, container.children[index] || null);
     });
   }
   let displayKey = '';
@@ -172,7 +179,7 @@
     monitors.forEach(m => { const detail = document.createElement('details'), title = document.createElement('summary'), p = document.createElement('p'); title.textContent = m.name + ' · ' + m.device; p.textContent = t('피크 ') + (m.peakNits || t('알 수 없음')) + t(' nit · 전체 화면 ') + (m.fullFrameNits || t('알 수 없음')) + ' nit'; detail.append(title, p); if (m.capabilities) { const pre = document.createElement('pre'); pre.textContent = m.capabilities; detail.append(pre); } root.append(detail); });
   }
   const layoutActions = { Left:'왼쪽', Up:'위쪽', Right:'오른쪽', Down:'아래쪽', Center:'중앙 배치', Scale:'크기 순환' };
-  const modifierName = mask => [[2,'Ctrl'],[1,'Alt'],[4,'Shift'],[8,'Win']].filter(([bit])=>mask & bit).map(([,name])=>name).join(' + ');
+  const modifierName = mask => (window.macUpdate ? [[2,'⌃'],[1,'⌥'],[4,'⇧'],[8,'⌘']] : [[2,'Ctrl'],[1,'Alt'],[4,'Shift'],[8,'Win']]).filter(([bit])=>mask & bit).map(([,name])=>name).join(' + ');
   const keyName = key => ({8:'Backspace',33:'Page Up',34:'Page Down',35:'End',36:'Home',37:'←',38:'↑',39:'→',40:'↓',45:'Insert',46:'Delete'}[key] || (key>=112 ? 'F'+(key-111) : String.fromCharCode(key)));
   const keyOptions = [8,33,34,35,36,37,38,39,40,45,46,...Array.from({length:10},(_,i)=>48+i),...Array.from({length:26},(_,i)=>65+i),...Array.from({length:12},(_,i)=>112+i)];
   const shortcutLabel = binding => modifierName(binding.modifiers) + ' + ' + keyName(binding.key);
@@ -199,16 +206,16 @@
     const applied=next.appliedShortcuts;
     if (applied) {
       const directions=applied.filter(b=>['Left','Up','Right','Down'].includes(b.action));
-      safeText($('#directionKeys'), directions.every(b=>b.modifiers===8 && b.key==={Left:37,Up:38,Right:39,Down:40}[b.action]) ? 'Win + ↑ ↓ ← →' : directions.map(shortcutLabel).join(' · '));
+      safeText($('#directionKeys'), directions.every(b=>b.modifiers===(window.macUpdate ? 3 : 8) && b.key==={Left:37,Up:38,Right:39,Down:40}[b.action]) ? (window.macUpdate ? '⌃ + ⌥ + ↑ ↓ ← →' : 'Win + ↑ ↓ ← →') : directions.map(shortcutLabel).join(' · '));
       safeText($('#scaleKeys'),shortcutLabel(applied.find(b=>b.action==='Scale')));
       safeText($('#centerKeys'),shortcutLabel(applied.find(b=>b.action==='Center'))+' · 16:9');
+    $('.ambient-master').style.setProperty('--master-night', state.masterWarmth);
     }
   }
   $('#resetLayoutShortcuts').addEventListener('click',()=>send({action:'resetLayoutShortcuts'}));
   function applyState(next) {
     state = next; window.monitorShadeState = state; localize(state); updateLayoutShortcuts(state);
     for (const [k, v] of Object.entries(state.palette)) if (k !== 'light') document.documentElement.style.setProperty('--' + k, v);
-    $('.ambient-master').style.setProperty('--master-night', state.masterWarmth);
     document.documentElement.style.colorScheme = state.palette.light ? 'light' : 'dark';
     document.body.classList.toggle('light', state.palette.light);
     document.body.classList.toggle('solid', !state.glass); document.body.classList.toggle('windows-font', state.font === 'MalgunGothic'); document.body.classList.toggle('high-contrast', state.highContrast);
@@ -239,7 +246,7 @@
     const token = ++pageToken; pageAnimations.forEach(a => a.cancel()); pageAnimations = [];
     const previous = document.getElementById(currentPage), next = document.getElementById(page);
     $$('.nav').forEach(b => { const active = b.dataset.page === page; b.classList.toggle('active', active); active ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = (window.macUpdate && (document.hidden || state?.preview)) || matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduced) { const fade = previous.animate([{ opacity: getComputedStyle(previous).opacity }, { opacity: 0 }], { duration: 100, easing: 'ease-out', fill: 'forwards' }); pageAnimations.push(fade); try { await fade.finished; } catch {} }
     if (token !== pageToken) return;
     $$('.page').forEach(p => { p.hidden = p !== next; p.classList.toggle('active', p === next); }); currentPage = page;
@@ -250,9 +257,17 @@
   }
   window.monitorShadeNavigate = selectPage;
   const searchIndex = [
+    ...(window.macUpdate ? [
+      ['General','M4Pro 멀티모니터 호환성','M4 Pro 독 다중 모니터 멀티모니터 복구 multi-monitor compatibility Thunderbolt PG27UCWM','M4Compatibility'],
+      ['General','모니터 환경','복구 배치 회전 profiles rotation','GeneralTitle'],
+      ['General','손쉬운 사용 권한','accessibility permissions','GeneralTitle'],
+      ['Protection','감지 방식','화면 기록 screen recording','Detection']
+    ] : []),
     ['Brightness','밝기 조절','DDC CI 모니터 밝기 brightness','masterRange'],
     ['Brightness','밝기 동기화','함께 조절 동시 sync','BrightnessSync'],
     ['Protection','감시할 모니터','화면 보호 화면보호기 검은 화면 OLED 대상','displayChoices'],
+    ['Protection','자동 감시','항상 감시 자동 시작 켜기 끄기 automatic monitoring protection','WatchEnabled'],
+    ['Protection','입력이 없으면 밝기 낮추기','마우스 키보드 유휴 밝기 검은 화면 black screen 자동 밝기 감소 idle dim brightness input','IdleDimEnabled'],
     ['Protection','대기 시간','초 분 시간 타이머 delay','Amount'],
     ['Protection','움직이는 배경화면','Lively 배경 무시','IgnoreWallpaper'],
     ['Protection','강제 검은 화면','F9 F10 가리기','ManualEnabled'],
@@ -262,6 +277,7 @@
     ['General','언어','language English Korean KO EN 한국어 영어','Language'],
     ['Layout','중앙 창 너비','Win Delete Del 16:9 중앙 비율','CenterPercent'],
     ['Shortcuts','밝기 단축키','키보드 Alt F2 F3 보조키','BrightnessModifier'],
+    ['Shortcuts',window.macUpdate?'macOS 밝기 및 키보드 밝기 키 연동':'Windows 밝기 및 키보드 밝기 키 연동','Fn 미디어 키 화면 밝기 display brightness keys windows hardware','WindowsBrightnessEnabled'],
     ['Shortcuts','밝기 조절 간격','증가 감소 단계 step','BrightnessStep'],
     ['General','시간별 색상','테마 아침 낮 저녁 밤 디자인 theme','AppearanceMode'],
     ['General','한글 글꼴','Pretendard 프리텐다드 맑은 고딕 폰트 font','KoreanFont'],
@@ -271,6 +287,54 @@
   ];
   const pageNames = {Brightness:'밝기',Protection:'화면 보호',Layout:'창 배치',Shortcuts:'단축키',General:'일반',Help:'도움말'};
   const searchInput = $('#settingsSearch'), results = $('#searchResults');
+  const sidebar = $('#settingsSidebar'), searchButton = $('#openSearch');
+  let sidebarHovered = false, sidebarKeyboard = false, searchOpen = false, sidebarLeaveTimer, dismissedFocus;
+  function updateSidebar() {
+    const expanded = sidebarHovered || sidebarKeyboard || searchOpen;
+    sidebar.classList.toggle('sidebar-expanded', expanded);
+    searchButton.setAttribute('aria-expanded', String(expanded));
+    searchInput.inert = !expanded;
+  }
+  function openSearch() {
+    searchOpen = true; updateSidebar(); searchInput.focus({preventScroll:true}); searchInput.select();
+  }
+  function closeSearch(returnFocus = false) {
+    searchOpen = false; clearSearch();
+    if (returnFocus) {
+      // Escape closes the rail even if the pointer is still over it.
+      searchButton.focus({preventScroll:true}); dismissedFocus = searchButton; sidebarHovered = false; sidebarKeyboard = false;
+    }
+    updateSidebar();
+  }
+  sidebar.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'touch') return;
+    clearTimeout(sidebarLeaveTimer); sidebarHovered = true; updateSidebar();
+  });
+  sidebar.addEventListener('pointerleave', () => {
+    clearTimeout(sidebarLeaveTimer);
+    sidebarLeaveTimer = setTimeout(() => { sidebarHovered = false; updateSidebar(); }, 100);
+  });
+  sidebar.addEventListener('focusin', e => {
+    dismissedFocus = null;
+    sidebarKeyboard = e.target.matches(':focus-visible'); updateSidebar();
+  });
+  sidebar.addEventListener('focusout', () => queueMicrotask(() => {
+    sidebarKeyboard = document.activeElement !== dismissedFocus && sidebar.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    if (!sidebar.contains(document.activeElement)) closeSearch();
+    else updateSidebar();
+  }));
+  searchButton.addEventListener('click', openSearch);
+  searchInput.addEventListener('focus', () => { searchOpen = true; updateSidebar(); });
+  document.addEventListener('pointerdown', e => {
+    if (!sidebar.contains(e.target)) {
+      sidebarHovered = false; sidebarKeyboard = false;
+      if (sidebar.contains(document.activeElement)) document.activeElement.blur();
+      closeSearch();
+    }
+  });
+  sidebar.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.isComposing) { closeSearch(true); e.preventDefault(); e.stopPropagation(); }
+  });
   const normalizeSearch = text => text.toLocaleLowerCase().replace(/[\s+·/:-]/g, '');
   function clearSearch() { searchInput.value = ''; updateSearch(); }
   function updateSearch() {
@@ -284,7 +348,7 @@
       const button = document.createElement('button'), name = document.createElement('span'), section = document.createElement('small');
       button.className = 'search-result'; name.textContent = t(title); section.textContent = t(pageNames[page]); button.append(name,section);
       button.addEventListener('click', async () => {
-        clearSearch(); await selectPage(page);
+        closeSearch(); await selectPage(page);
         const target = document.getElementById(id); if (!target) return;
         if (!target.matches('input,select,button,[tabindex]')) target.tabIndex = -1;
         target.scrollIntoView({block:'center',behavior:'instant'}); target.focus({preventScroll:true});
@@ -295,17 +359,15 @@
   searchInput.addEventListener('input', updateSearch);
   $('#clearSearch').addEventListener('click', () => { clearSearch(); searchInput.focus(); });
   searchInput.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { clearSearch(); e.preventDefault(); }
     if (e.key === 'ArrowDown') { $('button',results)?.focus(); e.preventDefault(); }
     if (e.key === 'Enter' && !e.isComposing) { $('button',results)?.click(); e.preventDefault(); }
   });
   results.addEventListener('keydown', e => {
     const buttons = $$('button',results), i = buttons.indexOf(document.activeElement);
-    if (e.key === 'Escape') { clearSearch(); searchInput.focus(); e.preventDefault(); }
     if (e.key === 'ArrowDown') { buttons[Math.min(buttons.length-1,i+1)]?.focus(); e.preventDefault(); }
     if (e.key === 'ArrowUp') { (i > 0 ? buttons[i-1] : searchInput).focus(); e.preventDefault(); }
   });
-  document.addEventListener('keydown', e => { if(e.ctrlKey && !e.altKey && e.key.toLowerCase()==='f'){searchInput.focus();searchInput.select();e.preventDefault();} });
+  document.addEventListener('keydown', e => { if((e.ctrlKey || (window.macUpdate && e.metaKey)) && !e.altKey && e.key.toLowerCase()==='f'){openSearch();e.preventDefault();} });
   $$('[data-page]').forEach(b => b.addEventListener('click', () => selectPage(b.dataset.page)));
   $$('[data-button]').forEach(b => b.addEventListener('click', () => send({ action: 'button', name: b.dataset.button })));
   $$('[data-caption]').forEach(b => b.addEventListener('click', () => send({ action: 'caption', value: b.dataset.caption })));

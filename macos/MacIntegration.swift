@@ -32,7 +32,7 @@ enum ConsolePage: String, CaseIterable, Identifiable {
 }
 
 enum ShortcutAction: String, Codable, CaseIterable, Identifiable {
-    case left, right, up, down, center, resize, dim, brighten, shadeFirst, shadeSecond, settings
+    case left, right, up, down, center, resize, dim, brighten, shadeFirst, shadeSecond, settings, pause
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -46,6 +46,7 @@ enum ShortcutAction: String, Codable, CaseIterable, Identifiable {
         case .brighten: return "밝기 높이기"
         case .shadeFirst: return "첫 번째 외부 화면 가리기"
         case .shadeSecond: return "두 번째 외부 화면 가리기"
+        case .pause: return "자동 감시 켜기/끄기"
         case .settings: return "설정 열기"
         }
     }
@@ -67,6 +68,8 @@ struct MacShortcut: Codable, Equatable, Identifiable {
     ]
     static let keyChoices: [(String, UInt32)] = [
         ("←",123),("→",124),("↑",126),("↓",125),("Delete ⌫",51),("Forward Delete ⌦",117),
+        ("0",29),("1",18),("2",19),("3",20),("4",21),("5",23),("6",22),("7",26),("8",28),("9",25),
+        ("Page Up",116),("Page Down",121),("Home",115),("End",119),("Insert",114),
         ("F1",122),("F2",120),("F3",99),("F4",118),("F5",96),("F6",97),
         ("F7",98),("F8",100),("F9",101),("F10",109),("F11",103),("F12",111),
         ("A",0),("B",11),("C",8),("D",2),("E",14),("F",3),("G",5),("H",4),
@@ -83,7 +86,7 @@ struct MacShortcut: Codable, Equatable, Identifiable {
         let mappings: [(ShortcutAction,UInt32,UInt32)] = [(.left,123,window),(.right,124,window),(.up,126,window),(.down,125,window),
                 (.center,117,window),(.resize,51,window),(.dim,120,UInt32(optionKey)),
                 (.brighten,99,UInt32(optionKey)),(.shadeFirst,101,window),(.shadeSecond,109,window),
-                (.settings,103,UInt32(controlKey | optionKey | cmdKey))]
+                (.settings,103,window),(.pause,111,window)]
         return mappings.map { MacShortcut(action:$0.0,key:$0.1,modifiers:$0.2) }
     }
     static func validate(_ values: [MacShortcut]) throws {
@@ -112,16 +115,21 @@ struct MacShortcut: Codable, Equatable, Identifiable {
     @Published var shortcuts: [MacShortcut]
     @Published var shortcutError = ""
     @Published var accessMessage = ""
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        defaults.register(defaults:["minutes":true,"mediaBrightness":true])
         appearance = defaults.string(forKey:"consoleAppearance") ?? "auto"
         blur = defaults.object(forKey:"consoleBlur") as? Bool ?? true
         startHidden = defaults.object(forKey:"consoleStartHidden") as? Bool ?? true
-        centerPercent = min(95,max(30,defaults.object(forKey:"consoleCenterPercent") as? Int ?? 65))
+        centerPercent = min(100,max(10,defaults.object(forKey:"consoleCenterPercent") as? Int ?? 65))
         brightnessStep = min(20,max(1,defaults.object(forKey:"consoleBrightnessStep") as? Int ?? 5))
-        if let data = defaults.data(forKey:"consoleShortcuts"), let loaded = try? JSONDecoder().decode([MacShortcut].self,from:data), (try? MacShortcut.validate(loaded)) != nil {
-            shortcuts = loaded
+        if let data = defaults.data(forKey:"consoleShortcuts"), var loaded = try? JSONDecoder().decode([MacShortcut].self,from:data) {
+            if !loaded.contains(where:{$0.action == .pause}), var pause=MacShortcut.defaults.last {
+                pause.enabled = !loaded.contains(where:{$0.enabled && $0.modifiers==pause.modifiers && $0.key==pause.key})
+                loaded.append(pause)
+            }
+            shortcuts = (try? MacShortcut.validate(loaded)) != nil ? loaded : MacShortcut.defaults
         } else { shortcuts = MacShortcut.defaults }
     }
     func saveShortcuts(_ values: [MacShortcut]) throws {
@@ -146,7 +154,7 @@ struct WindowPlacement {
             return CGRect(x:area.minX,y:action == .up ? area.minY : area.maxY-height,width:area.width,height:height)
         case .center:
             if stage >= 1 { return full }
-            var width = area.width * CGFloat(min(95,max(30,centerPercent))) / 100
+            var width = area.width * CGFloat(min(100,max(10,centerPercent))) / 100
             var height = width * 9/16
             if height > area.height { height = area.height; width = height * 16/9 }
             return CGRect(x:area.midX-width/2,y:area.midY-height/2,width:width,height:height).integral
@@ -272,8 +280,6 @@ struct WindowPlacement {
     let shortcuts = GlobalShortcuts()
     let arranger = WindowArranger()
     var showSettings: (() -> Void)?
-    private var pendingBrightness = 0
-    private var stepTask: Task<Void,Never>?
     init(store: MonitorStore) { self.store = store }
     func start() {
         guard !store.previewMode else { return }
@@ -293,50 +299,24 @@ struct WindowPlacement {
             if action.isWindowAction {
                 try arranger.apply(action,centerPercent:store.preferences.centerPercent)
             } else if action == .settings { showSettings?() }
+            else if action == .pause { var settings=store.screenProtectionSettings;settings.enabled.toggle();store.setScreenProtection(settings) }
             else if action == .dim || action == .brighten { stepBrightness(action == .dim ? -1 : 1) }
             else {
                 let screens = store.externalMonitors.sorted { ($0.x,$0.y) < ($1.x,$1.y) }
                 let index = action == .shadeFirst ? 0 : 1
-                guard screens.indices.contains(index) else { throw DisplayError.message("가릴 외부 모니터가 연결되어 있지 않습니다.") }
-                store.oled.toggleForced(screens[index].displayID)
+                guard screens.indices.contains(index) || store.preferences.defaults.string(forKey:action.rawValue) != nil else { throw DisplayError.message("가릴 외부 모니터가 연결되어 있지 않습니다.") }
+                let key=store.preferences.defaults.string(forKey:action.rawValue)
+                guard let target = key==nil ? screens[index] : screens.first(where:{$0.stableKey==key}) else {throw DisplayError.message("지정한 화면이 연결되지 않았습니다.")}
+                store.oled.toggleForced(target.displayID)
             }
             store.preferences.accessMessage = ""
         } catch { store.preferences.accessMessage = error.localizedDescription; store.reportError(error.localizedDescription) }
     }
-    func stepBrightness(_ direction: Int) {
-        pendingBrightness = max(-20,min(20,pendingBrightness + direction))
-        guard stepTask == nil else { return }
-        stepTask = Task { [weak self] in
-            guard let self else { return }
-            while !Task.isCancelled && pendingBrightness != 0 {
-                if store.busy || store.brightnessBusy || store.brightnessReading {
-                    try? await Task.sleep(for:.milliseconds(100)); continue
-                }
-                let amount = pendingBrightness * store.preferences.brightnessStep; pendingBrightness = 0
-                let targets = store.brightnessTargets
-                let values = targets.compactMap { self.store.brightness[$0.uuid]?.percent }
-                if !values.isEmpty {
-                    let anchor = amount > 0 ? values.max()! : values.min()!
-                    if store.linkedBrightness {
-                        store.groupPercent = min(100,max(0,anchor + Double(amount)))
-                        store.changeGroupBrightness()
-                    } else if let monitor = targets.first(where:{ item in
-                        NSScreen.screens.contains { screen in
-                            (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == item.displayID && screen.frame.contains(NSEvent.mouseLocation)
-                        }
-                    }), let level = store.brightness[monitor.uuid]?.percent {
-                        store.changeBrightness(monitor,percent:min(100,max(0,Int(level.rounded())+amount)))
-                    }
-                }
-                try? await Task.sleep(for:.milliseconds(120))
-            }
-            stepTask = nil
-        }
-    }
+    func stepBrightness(_ direction:Int) { store.levels.key(direction) }
     func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key:true] as CFDictionary)
         NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
-    func stop() { stepTask?.cancel(); shortcuts.stop() }
+    func stop() { shortcuts.stop() }
 }

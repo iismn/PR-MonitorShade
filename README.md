@@ -1,30 +1,36 @@
 <div align="center">
 
-[Windows](https://github.com/iismn/MonitorShade/tree/window) · **macOS**
+[Windows](https://github.com/iismn/PR-MonitorShade/tree/window) · **macOS**
 
 # MonitorShade
 
-<img src="docs/images/macos-evening-brightness.png" alt="MonitorShade for macOS — brightness sync and monitor controls" width="1120">
+<img src="docs/images/mac-web-evening-Brightness.jpg" alt="MonitorShade for macOS — brightness sync and monitor controls" width="1120">
 
-<sub>macOS 27.0.1 · Native app UI with preview monitors.</sub>
+<sub>MonitorShade 1.18.14 · Mac settings with preview displays.</sub>
 
 <br><br>
 
-[**Download for macOS**](https://github.com/iismn/MonitorShade/releases/download/mac-v1.18.3/MonitorShade-macOS.zip)
+[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.14/MonitorShade-macOS.zip)
 
 **macOS 14+ · Apple silicon / Intel · Native app**
 
-[Build and source notes](macos/README.md) · [Validation](macos/VALIDATION.md) · [Mac build](https://github.com/iismn/MonitorShade/actions/workflows/macos.yml?query=branch%3Amac) · [Issues](https://github.com/iismn/MonitorShade/issues)
+[Build and source notes](macos/README.md) · [Validation](macos/VALIDATION.md) · [Mac build](https://github.com/iismn/PR-MonitorShade/actions/workflows/macos.yml?query=branch%3Amac) · [Issues](https://github.com/iismn/PR-MonitorShade/issues)
 
 </div>
 
 <br>
 
+## M4 Pro multi-monitor compatibility
+
+Open **General → M4Pro multi-monitor compatibility** (일반 → M4Pro 멀티모니터 호환성). This optional login agent watches a Razer Thunderbolt 4 Dock with two ASUS PG27UCWM displays connected over USB-C to DisplayPort. When only one panel is detected and it occupies both display pipelines, MonitorShade limits its advertised refresh rate to 120 Hz for this connection. The target is two extended 4K 120 Hz displays at 150% scaling. Portrait orientation is respected.
+
+The agent works while the settings app is closed. Uncheck the option to remove it. The active display configuration remains until reconnection. This feature uses private Apple silicon APIs and supports the tested EDID layout only.
+
 ## Display Setups
 
 ![Saved monitor setup and display arrangement](docs/images/macos-evening-displays.png)
 
-Save display arrangement, primary display, resolution, refresh rate, rotation, mirroring and brightness. Save separate setups for each monitor combination. Reconnect the same monitors to restore a matching setup.
+Choose **General → Display setups** or use the menu bar. Save display arrangement, primary display, resolution, refresh rate, rotation, mirroring and brightness. Save separate setups for each monitor combination. Reconnect the same monitors to restore a matching setup.
 
 Existing Monitor Shade / Dock Monitor profiles are loaded from `~/Library/Application Support/DockMonitor`. The previous single-profile format is migrated. A profile backup is kept before each write.
 
@@ -32,7 +38,7 @@ Existing Monitor Shade / Dock Monitor profiles are loaded from `~/Library/Applic
 
 ## Brightness
 
-Built-in brightness and external DDC/CI controls. Brightness sync applies the same percentage to supported monitors. Configure brightness keys and step size in **Shortcuts**.
+Built-in brightness and external DDC/CI controls. Select which displays share a brightness level. MonitorShade remembers normal levels at launch. Configure brightness keys and step size in **Shortcuts**.
 
 External DDC/CI uses the supplied app's Apple silicon transport. Adapters, HDR modes and Intel hardware can limit external brightness control.
 
@@ -40,7 +46,7 @@ External DDC/CI uses the supplied app's Apple silicon transport. Adapters, HDR m
 
 ## OLED Protection
 
-Choose per-display input idle or screen-content changes. Set the delay in seconds and select external displays. The pointer's display stays visible. Manual blanking also wakes on mouse entry.
+Choose per-display input idle or screen-content changes. Select external displays and choose a timeout in seconds or minutes. Idle dimming has a separate input timer. A 0% target displays a black overlay. Higher values only lower brightness and are restored on input. The pointer's display stays visible. Manual blanking also wakes on mouse entry.
 
 Screen-content mode needs Screen Recording permission. Wallpaper exclusion compares application windows and ignores the background around them. Frames stay in memory. Built-in and mirrored displays are excluded from OLED protection.
 
@@ -48,7 +54,7 @@ Screen-content mode needs Screen Recording permission. Wallpaper exclusion compa
 
 ## Window Layout
 
-![Window layout and resize settings](docs/images/macos-evening-layout.png)
+![Window layout and resize settings](docs/images/mac-web-evening-Layout.jpg)
 
 | Default shortcut | Action |
 | --- | --- |
@@ -66,9 +72,9 @@ Edit all bindings in **Shortcuts**. Window control needs Accessibility permissio
 
 | Morning | Evening |
 | :---: | :---: |
-| ![Morning native Mac UI](docs/images/macos-morning-brightness.png) | ![Evening native Mac UI](docs/images/macos-evening-brightness.png) |
+| ![Morning native Mac UI](docs/images/mac-web-morning-Brightness.jpg) | ![Evening native Mac UI](docs/images/mac-web-evening-Brightness.jpg) |
 
-A shared desktop backdrop across the sidebar and content, time palettes and a compact glowing dot readout. Clear Liquid Glass controls and translucent cards on macOS 26 or later. Earlier systems use translucent surfaces. No separate browser runtime.
+A shared desktop backdrop across the sidebar and content, time palettes and a compact glowing dot readout. The original settings controls, Pretendard and Manrope run locally in WebKit. Display setups use SwiftUI and AppKit.
 
 <br>
 
@@ -106,4 +112,4 @@ The supplied native app's profile and hardware code is retained. New regression 
 
 ---
 
-[Windows branch](https://github.com/iismn/MonitorShade/tree/window) · [macOS source](macos) · [Third-party notices](macos/ThirdPartyLicenses.txt)
+[Windows branch](https://github.com/iismn/PR-MonitorShade/tree/window) · [macOS source](macos) · [Third-party notices](macos/ThirdPartyLicenses.txt)
