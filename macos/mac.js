@@ -4,8 +4,7 @@
   const $ = id => document.getElementById(id);
   const general = $('General');
   general.insertAdjacentHTML('beforeend',
-    '<div class="card setting-row"><label for="M4Compatibility">M4Pro 멀티모니터 호환성<span class="sub-label">Razer Thunderbolt 4 독에서 PG27UCWM 두 대 중 한 대만 감지되면 120Hz로 복구합니다.</span></label><label class="monitor-linked"><input id="M4Compatibility" type="checkbox" data-field aria-label="M4Pro 멀티모니터 호환성"></label></div>' +
-    '<p class="message" data-message="CompatibilityStatus"></p>' +
+    '<div class="card setting-row"><label id="compatibilityTitle" for="M4Compatibility">호환성최대화</label><label class="monitor-linked"><input id="M4Compatibility" type="checkbox" data-field aria-labelledby="compatibilityTitle"></label></div>' +
     '<div class="card setting-row"><label for="StartHidden">시작 시 창 숨기기</label><input id="StartHidden" class="switch" type="checkbox" data-field></div>' +
     '<div class="card setting-row"><span>모니터 환경</span><button data-button="Profiles">배치 저장 및 복구</button></div>' +
     '<div class="card setting-row"><span>창 배치</span><button data-button="Accessibility">손쉬운 사용 권한</button></div>');
@@ -13,8 +12,7 @@
     '<div class="card"><div class="setting-row flat"><label for="Detection">감지 방식</label><select id="Detection" data-field></select></div><div id="captureRow" class="setting-row flat"><span class="sub-label" data-message="CaptureStatus"></span><button data-button="Capture">화면 기록 권한</button></div></div>');
   const extra = {};
   const tr = (ko,en) => {extra[ko]=en;return ko;};
-  tr('M4Pro 멀티모니터 호환성','M4Pro multi-monitor compatibility');
-  tr('Razer Thunderbolt 4 독에서 PG27UCWM 두 대 중 한 대만 감지되면 120Hz로 복구합니다.','Recover two PG27UCWM displays at 120 Hz when only one is detected on a Razer Thunderbolt 4 dock.');
+  tr('호환성최대화','Maximize compatibility');
   tr('모니터 환경','Display setups'); tr('배치 저장 및 복구','Save and restore layouts');
   tr('시작 시 창 숨기기','Hide window at launch');tr('손쉬운 사용 권한','Accessibility permission');
   tr('감지 방식','Detection mode');tr('화면 기록 권한','Screen Recording permission');
@@ -45,9 +43,6 @@
   }
   document.querySelector('label[for=WindowsBrightnessEnabled]').textContent='macOS 밝기 및 키보드 밝기 키 연동';
   tr('화면 기록이 허용되어 있습니다.','Screen Recording is authorized.');
-  tr('이 설정은 MonitorShade 창을 닫아도 유지됩니다.','This setting stays active when MonitorShade closes.');
-  tr('Dock에서 두 모니터의 신호를 기다리는 중입니다.','Waiting for both display signals from the dock.');
-  tr('두 모니터가 연결되어 있습니다.','Both monitors are connected.');
   tr('화면 기록 권한을 확인하세요.','Check Screen Recording permission.');
   tr('설정을 저장할 수 없습니다.','Could not save settings.');
   const style=document.createElement('style');

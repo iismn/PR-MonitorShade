@@ -1,4 +1,4 @@
-# macOS 1.18.14 validation
+# macOS 1.18.15 validation
 
 Local build on Apple M4 Pro, macOS 27.2.1 and Xcode 27.3.
 

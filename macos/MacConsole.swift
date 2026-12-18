@@ -137,7 +137,7 @@ private struct ConsoleSidebar: View {
                     if pages.isEmpty { Text("검색 결과 없음").font(.callout).foregroundStyle(.secondary).padding(.vertical,12) }
                 }.padding(.horizontal,12)
             }
-            Text("macOS · 1.18.14").font(.caption2).foregroundStyle(.secondary).padding(.horizontal,16)
+            Text("macOS · 1.18.15").font(.caption2).foregroundStyle(.secondary).padding(.horizontal,16)
         }.padding(.top,22).padding(.bottom,14)
             .onMoveCommand { direction in
                 guard !pages.isEmpty else { return }
@@ -516,7 +516,7 @@ struct GeneralConsolePage: View {
                 Button("로그인 항목 열기") { SMAppService.openSystemSettingsLoginItems() }
             }
             Toggle("모니터 연결 시 저장 환경 복구",isOn:$store.autoRestore)
-            Toggle("M4Pro 멀티모니터 호환성",isOn:Binding(get:{store.compatibilityEnabled},set:store.setCompatibility)).toggleStyle(.checkbox)
+            Toggle("호환성최대화",isOn:Binding(get:{store.compatibilityEnabled},set:store.setCompatibility)).toggleStyle(.checkbox)
         }.toggleStyle(.switch).controlSize(.small).consoleCard()
         HStack {
             Label("창 배치",systemImage:"macwindow")

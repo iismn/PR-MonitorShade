@@ -189,14 +189,11 @@ private final class DragArea:NSView {
         let blur=prefs.blur && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         content.state=blur ? .active:.inactive
         messages["AppearanceStatus"]=store.loginMessage
-        if store.compatibilityEnabled {
-            messages["CompatibilityStatus"]=store.externalMonitors.count>=2 ? "두 모니터가 연결되어 있습니다." : "Dock에서 두 모니터의 신호를 기다리는 중입니다."
-        } else {messages["CompatibilityStatus"]=""}
         messages["Status"]=st.enabled ? (displays.isEmpty ? "모니터 연결 대기 중" : st.selectedUUIDs?.isEmpty==true ? "모니터를 선택하세요." : st.mode == "content" && !store.oled.captureMessage.isEmpty ? "화면 기록 권한을 확인하세요." : "자동 감시 중"):"자동 감시 꺼짐"
         messages["CaptureStatus"]=store.previewMode ? "" : CGPreflightScreenCaptureAccess() ? "화면 기록이 허용되어 있습니다." : "화면 기록 권한이 필요합니다."
         let selected=store.brightnessTargets
         let percent=selected.isEmpty ? 0 : Int((selected.map{Double(store.levels.level($0))}.reduce(0,+)/Double(selected.count)).rounded())
-        var snapshot:[String:Any]=["version":"1.18.14","language":english ? "EN":"KO","fields":values,"messages":messages,
+        var snapshot:[String:Any]=["version":Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "","language":english ? "EN":"KO","fields":values,"messages":messages,
             "time":String(format:"%02d:%02d",parts.hour ?? 0,parts.minute ?? 0),"hour":h,"masterWarmth":ConsoleTheme.warmth(at:h),
             "glass":blur,"preview":store.previewMode,"maximized":view.window?.isZoomed ?? false,
             "highContrast":NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,

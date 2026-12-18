@@ -6,11 +6,11 @@
 
 <img src="docs/images/mac-web-evening-Brightness.jpg" alt="MonitorShade for macOS — brightness sync and monitor controls" width="1120">
 
-<sub>MonitorShade 1.18.14 · Mac settings with preview displays.</sub>
+<sub>MonitorShade 1.18.15 · Mac settings with preview displays.</sub>
 
 <br><br>
 
-[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.14/MonitorShade-macOS.zip)
+[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.15/MonitorShade-macOS.zip)
 
 **macOS 14+ · Apple silicon / Intel · Native app**
 
@@ -20,11 +20,7 @@
 
 <br>
 
-## M4 Pro multi-monitor compatibility
-
-Open **General → M4Pro multi-monitor compatibility** (일반 → M4Pro 멀티모니터 호환성). This optional login agent watches a Razer Thunderbolt 4 Dock with two ASUS PG27UCWM displays connected over USB-C to DisplayPort. When only one panel is detected and it occupies both display pipelines, MonitorShade limits its advertised refresh rate to 120 Hz for this connection. The target is two extended 4K 120 Hz displays at 150% scaling. Portrait orientation is respected.
-
-The agent works while the settings app is closed. Uncheck the option to remove it. The active display configuration remains until reconnection. This feature uses private Apple silicon APIs and supports the tested EDID layout only.
+**General → Maximize compatibility** · **일반 → 호환성최대화**
 
 ## Display Setups
 

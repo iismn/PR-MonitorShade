@@ -258,7 +258,7 @@
   window.monitorShadeNavigate = selectPage;
   const searchIndex = [
     ...(window.macUpdate ? [
-      ['General','M4Pro 멀티모니터 호환성','M4 Pro 독 다중 모니터 멀티모니터 복구 multi-monitor compatibility Thunderbolt PG27UCWM','M4Compatibility'],
+      ['General','호환성최대화','호환성 최대화 M4Pro 멀티모니터 복구 compatibility','M4Compatibility'],
       ['General','모니터 환경','복구 배치 회전 profiles rotation','GeneralTitle'],
       ['General','손쉬운 사용 권한','accessibility permissions','GeneralTitle'],
       ['Protection','감지 방식','화면 기록 screen recording','Detection']

@@ -46,6 +46,7 @@ import WebKit
                     }
                 }
                 web.navigate("General");try await wait(450)
+                try await verify("document.querySelector('[for=M4Compatibility]').closest('.setting-row').textContent.trim()==='호환성최대화' && !document.querySelector('[data-message=CompatibilityStatus]')")
                 for flag in [true,false] {
                     _=try await js("document.getElementById('M4Compatibility').click()")
                     try await wait()
@@ -54,8 +55,8 @@ import WebKit
                 }
                 _=try await js("document.querySelector('#Language').value='1';document.querySelector('#Language').dispatchEvent(new Event('change'));true")
                 try await wait()
-                try await verify("document.documentElement.lang==='en' && document.querySelector('[for=M4Compatibility]').textContent.includes('compatibility')")
-                _=try await js("document.querySelector('#openSearch').click();document.querySelector('#settingsSearch').value='M4Pro';document.querySelector('#settingsSearch').dispatchEvent(new Event('input'));true")
+                try await verify("document.documentElement.lang==='en' && document.querySelector('[for=M4Compatibility]').textContent==='Maximize compatibility'")
+                _=try await js("document.querySelector('#openSearch').click();document.querySelector('#settingsSearch').value='호환성최대화';document.querySelector('#settingsSearch').dispatchEvent(new Event('input'));true")
                 try await verify("document.querySelectorAll('.search-result').length===1")
                 _=try await js("document.querySelector('.search-result').click();document.querySelector('#IdleDimEnabled').click();true")
                 try await wait()
