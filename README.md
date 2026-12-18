@@ -6,11 +6,11 @@
 
 <img src="docs/images/mac-web-evening-Brightness.jpg" alt="MonitorShade for macOS — brightness sync and monitor controls" width="1120">
 
-<sub>MonitorShade 1.18.16 · iismn · iismn.ws@gmail.com</sub>
+<sub>MonitorShade 1.18.17 · iismn · iismn.ws@gmail.com</sub>
 
 <br><br>
 
-[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.16/MonitorShade-macOS.zip)
+[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.17/MonitorShade-macOS.zip)
 
 **macOS 14+ · Apple silicon / Intel · Native app**
 
@@ -34,7 +34,7 @@ Existing Monitor Shade / Dock Monitor profiles are loaded from `~/Library/Applic
 
 ## Brightness
 
-Built-in brightness and external DDC/CI controls. Select which displays share a brightness level. MonitorShade remembers normal levels at launch. Configure brightness keys and step size in **Shortcuts**.
+The brightness cards resize with the window. Their illustrations follow the device, rotation and brightness. Built-in brightness and external DDC/CI controls. Select which displays share a brightness level. MonitorShade remembers normal levels at launch. Configure brightness keys and step size in **Shortcuts**.
 
 External DDC/CI uses the supplied app's Apple silicon transport. Adapters, HDR modes and Intel hardware can limit external brightness control.
 

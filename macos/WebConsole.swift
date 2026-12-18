@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import Combine
 import WebKit
+import IOKit
 
 /// The Windows settings bundle uses virtual keys on the wire. Persist and
 /// register physical Carbon key codes on this platform.
@@ -146,12 +147,20 @@ private final class DragArea:NSView {
     private func number(_ m:Monitor)->Int {
         m.isMain ? 1 : 2+(store.monitors.filter{!$0.isMain}.firstIndex{$0.uuid==m.uuid} ?? 0)
     }
+    // Portable Macs have an internal power source. Do not collect model or battery identifiers.
+    private static let portable:Bool = {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard service != 0 else {return false}
+        IOObjectRelease(service)
+        return true
+    }()
     private func monitorRow(_ m:Monitor)->[String:Any] {
         let b=store.brightness[m.uuid] ?? BrightnessState()
         let unit=m.builtIn ? "macOS" : "DDC/CI"
         let capability=b.supported ? "\(unit) · \(m.resolution) · \(m.hz) · \(m.rotation)°\n\(m.builtIn ? "Brightness" : "VCP 0x10") 0–\(b.maximum)" : b.message
         var row:[String:Any]=["id":m.uuid,"name":m.name,"width":m.width,"height":m.height,"primary":m.isMain,
-            "device":"#\(number(m))","builtin":m.builtIn,"supported":b.supported,"selected":store.levels.selected(m),
+            "device":"#\(number(m))","builtin":m.builtIn,"laptop":m.builtIn && (store.previewMode || Self.portable),
+            "supported":b.supported,"selected":store.levels.selected(m),
             "percent":store.levels.level(m),"status":b.supported ? "" : b.message,"capabilities":capability]
         if let info=capabilities[m.uuid]{row.merge(info){_,new in new}}
         return row

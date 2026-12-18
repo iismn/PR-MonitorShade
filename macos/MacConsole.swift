@@ -137,7 +137,7 @@ private struct ConsoleSidebar: View {
                     if pages.isEmpty { Text("검색 결과 없음").font(.callout).foregroundStyle(.secondary).padding(.vertical,12) }
                 }.padding(.horizontal,12)
             }
-            Text("macOS · 1.18.16").font(.caption2).foregroundStyle(.secondary).padding(.horizontal,16)
+            Text("macOS · 1.18.17").font(.caption2).foregroundStyle(.secondary).padding(.horizontal,16)
         }.padding(.top,22).padding(.bottom,14)
             .onMoveCommand { direction in
                 guard !pages.isEmpty else { return }

@@ -20,11 +20,11 @@ import WebKit
         try! FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
         Task { @MainActor in
             do {
-                func wait(_ ms:Int=130) async throws {try await Task.sleep(for:.milliseconds(ms))}
-                func js(_ code:String) async throws -> Any? {try await web.browser.evaluateJavaScript(code)}
-                func verify(_ expression:String) async throws {
+                @MainActor func wait(_ ms:Int=130) async throws {try await Task.sleep(for:.milliseconds(ms))}
+                @MainActor func js(_ code:String) async throws -> Any? {try await web.browser.evaluateJavaScript(code)}
+                @MainActor func verify(_ expression:String,_ label:String?=nil) async throws {
                     guard try await js("Boolean("+expression+")") as? Bool==true else {throw DisplayError.message("Failed "+expression)}
-                    print("PASS",expression)
+                    print("PASS",label ?? expression)
                 }
                 for _ in 0..<100 {
                     if web.ready, (try? await js("!!window.monitorShadeState")) as? Bool==true {break}
@@ -32,6 +32,64 @@ import WebKit
                 }
                 try await verify("window.monitorShadeState && !window.monitorShadeError")
                 try await verify("document.querySelectorAll('.monitor-card').length===2")
+                @MainActor func snapshot(_ name:String) async throws {
+                    let image=try await web.browser.takeSnapshot(configuration:nil)
+                    let data=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                    try data.write(to:directory.appendingPathComponent(name+".png"))
+                }
+                @MainActor func layout(_ name:String,_ w:Int,_ h:Int,_ displays:[Monitor]) async throws {
+                    store.monitors=displays
+                    window.setContentSize(NSSize(width:w,height:h))
+                    window.setFrameOrigin(NSPoint(x:-20000,y:-20000))
+                    web.refresh()
+                    try await wait(350)
+                    let count=displays.count
+                    let kinds=displays.map { $0.builtIn ? "macbook" : $0.width<$0.height ? "portrait":"monitor" }
+                    try await snapshot(name)
+                    try await verify("document.querySelectorAll('.device-art svg').length===\(count)")
+                    let ids=kinds.joined(separator:",")
+                    try await verify("Array.from(document.querySelectorAll('.device-art')).map(i=>i.dataset.kind).join(',')==='\(ids)'")
+                    try await verify("""
+                        (() => {
+                          const main=document.querySelector('main'), page=document.getElementById('Brightness');
+                          if(main.scrollHeight>main.clientHeight+1 || page.scrollWidth>page.clientWidth+1) return false;
+                          return Array.from(document.querySelectorAll('.monitor-card,.master-card')).every(card=>{
+                            const box=card.getBoundingClientRect(), art=card.querySelector('.device-art svg');
+                            const buttons=card.querySelectorAll('input:not([type=hidden]),button');
+                            return (!art || (art.clientHeight>68 && art.clientWidth>85)) &&
+                              box.bottom<=innerHeight && card.scrollHeight<=card.clientHeight+1 &&
+                              Array.from(buttons).every(control=>{
+                                const r=control.getBoundingClientRect();
+                                return r.top>=box.top && r.bottom<=box.bottom && r.left>=box.left && r.right<=box.right;
+                              });
+                          });
+                        })()
+                        ""","\(name): controls fit at \(w) × \(h)")
+                }
+                let original=store.monitors
+                var notebook=original[1]
+                notebook.name="Built-in Retina Display"
+                notebook.builtIn=true
+                notebook.width=1512;notebook.height=982
+                notebook.uuid="44444444-4444-4444-8444-444444444444"
+                notebook.displayID=1003
+                var secondary=notebook; secondary.isMain=false
+                store.brightness[notebook.uuid]=BrightnessState(percent:44,maximum:100,supported:true,busy:false,message:"")
+                store.preferences.appearance="morning"
+                try await layout("MacBook",1086,680,[notebook])
+                _=try await js("window.beforeDim=document.querySelector('.device-shade'); window.oldLevel=getComputedStyle(beforeDim).opacity; true")
+                store.brightness[notebook.uuid]?.percent=85
+                web.refresh()
+                try await wait(250)
+                try await verify("beforeDim===document.querySelector('.device-shade') && Number(getComputedStyle(beforeDim).opacity)<Number(oldLevel)")
+                store.brightness[notebook.uuid]?.percent=44
+                try await layout("MacBook-large",1512,945,[notebook])
+                try await layout("Monitor",1000,820,[original[1]])
+                try await layout("Portrait",920,680,[original[0]])
+                try await layout("Dual-compact",920,680,original)
+                try await layout("Triple-compact",920,680,original+[secondary])
+                try await layout("Triple-large",1600,1040,original+[secondary])
+                try await layout("Dual",1100,820,original)
                 for mode in ["morning","evening"] {
                     store.preferences.appearance=mode
                     web.refresh()
@@ -40,9 +98,7 @@ import WebKit
                         web.navigate(page)
                         try await wait(450)
                         try await verify("document.querySelector('.page.active').id==='\(page)' && !window.monitorShadeError")
-                        let image=try await web.browser.takeSnapshot(configuration:nil)
-                        let data=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
-                        try data.write(to:directory.appendingPathComponent(mode+"-"+page+".png"))
+                        try await snapshot(mode+"-"+page)
                     }
                 }
                 try await verify("document.getElementById('author').textContent==='iismn · iismn.ws@gmail.com'")

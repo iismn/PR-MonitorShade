@@ -38,7 +38,7 @@ for part in Repair Watch; do
 done
 web="$app/Contents/Resources/web"
 mkdir -p "$web"
-cp ../source/web/{app.css,app.js,en.json} ../source/fonts/*.{ttf,txt} mac.js "$web/"
+cp ../source/web/{app.css,app.js,en.json,devices.js,brightness.css} ../source/fonts/*.{ttf,txt} mac.js "$web/"
 sed 's|<script src="app.js"|<script src="mac.js" defer></script><script src="app.js"|' ../source/web/index.html > "$web/index.html"
 cp Info.plist "$app/Contents/Info.plist"
 cp AppIcon.icns ThirdPartyLicenses.txt "$app/Contents/Resources/"

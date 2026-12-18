@@ -93,8 +93,6 @@
     state.licenses ??= window.monitorShadeState?.licenses;
     receive({data:{state}});
     $('captureRow').hidden=state.fields.Detection.value!==0;
-    const cards=document.querySelectorAll('#monitorCards .monitor-card');
-    state.monitors.forEach((m,i)=>{if(m.builtin && cards[i])cards[i].querySelector('.ddc-label').textContent=state.language==='EN'?'Built-in display':'내장 화면';});
     if(state.error)receive({data:{error:state.error}});
   };
 })();
