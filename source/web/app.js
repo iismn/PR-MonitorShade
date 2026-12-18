@@ -122,6 +122,8 @@
   const cards = new Map();
   function updateMonitors(monitors) {
     const container = $('#monitorCards');
+    const panel=container.closest('.brightness-console');
+    panel.style.removeProperty('min-height');
     if (!monitors.length) { container.replaceChildren(Object.assign(document.createElement('article'), { className: 'card empty', textContent: t('연결된 모니터가 없습니다.') })); cards.clear(); return; }
     $('.empty', container)?.remove();
     for (const [id, card] of cards) if (!monitors.some(m => m.id === id)) { card.remove(); cards.delete(id); }
@@ -149,9 +151,16 @@
       safeText($('.monitor-error', card), t(m.status || (m.supported ? '' : 'DDC/CI 연결을 확인하세요.')));
       $('.monitor-error', card).hidden = !$('.monitor-error', card).textContent;
       safeText($('.ddc-label', card), m.supported ? 'DDC/CI' : t(m.status === 'DDC/CI 밝기 지원 확인 중…' ? '확인 중…' : 'DDC/CI 사용 불가'));
+      $('.monitor-model', card).title=$('.monitor-model', card).textContent;
+      if (m.builtin && window.macUpdate) safeText($('.ddc-label',card), t('내장 화면'));
+      window.displayIllustration(card,m);
       // Keep physical order after a display is inserted to the left of existing cards.
       if (container.children[index] !== card) container.insertBefore(card, container.children[index] || null);
     });
+    // An unsupported display may need an extra line of DDC status.
+    const rowHeight=container.querySelector('.monitor-error:not([hidden])') ? 190 : 148;
+    const stack=monitors.length*rowHeight+Math.max(0,monitors.length-1)*10;
+    panel.style.minHeight=Math.max(330,stack)+'px';
   }
   let displayKey = '';
   function updateDisplays(displays) {

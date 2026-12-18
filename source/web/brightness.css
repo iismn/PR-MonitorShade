@@ -1,0 +1,132 @@
+/* The page fills the available WebKit viewport. Never scale a control's hit area
+   with the illustration. Extra displays can extend the page in normal flow. */
+.app-shell { grid-template-rows:minmax(0,1fr) }
+#main:has(#Brightness.active) {
+  padding-block: clamp(10px, 2.5vh - 5px, 30px) clamp(16px, 3vh, 36px);
+  min-height:0;
+}
+#Brightness.active:not([hidden]) {
+  --gap: clamp(12px, 2vh, 24px);
+  --pad: clamp(16px, min(2.25vw, 3.1vh), 32px);
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  max-width:1500px;
+  max-height:clamp(745px, 68vw, 1060px);
+  margin-block:auto;
+}
+#Brightness .page-heading { flex:none; margin-bottom:clamp(10px, 4vh - 14px, 28px) }
+#Brightness .sync-row {
+  flex:none;
+  min-height:clamp(54px, 8vh, 76px);
+  padding:clamp(8px, 2vh - 4px, 18px) var(--pad);
+  margin-bottom:var(--gap);
+}
+#Brightness .brightness-console {
+  flex:1 0 330px;
+  grid-template-columns:minmax(0, 1.04fr) minmax(0, 1fr);
+  grid-template-rows:minmax(0, 1fr);
+  gap:var(--gap);
+}
+#Brightness .master-card {
+  min-height:0;
+  padding:var(--pad);
+  container:master / size;
+}
+#Brightness .ambient-readout {
+  min-height:0;
+  padding:0;
+  gap:clamp(8px, 3.2cqh, 22px);
+}
+#Brightness .dot-number {
+  width:clamp(130px, min(48cqw, 40cqh), 232px);
+  max-width:72%;
+  height:auto;
+  aspect-ratio:110/42;
+}
+#Brightness .master-heading h2 { font-size:clamp(17px,4.4cqw,23px) }
+#Brightness .stepper { margin-top:clamp(10px, 3cqh, 24px) }
+#Brightness .range-labels { margin-top:clamp(6px, 1.35vh, 14px) }
+#monitorCards {
+  container:displays / size;
+  gap:var(--gap);
+  grid-auto-rows:minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
+}
+#monitorCards .monitor-card {
+  min-width:0;
+  padding:var(--pad);
+  margin:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto auto auto;
+  grid-template-areas:"title" "art" "level" "slider" "error";
+}
+#monitorCards .monitor-heading { grid-area:title; min-width:0; gap:10px }
+#monitorCards .monitor-heading > div:nth-child(2) { min-width:0 }
+#monitorCards .monitor-symbol { display:none }
+#monitorCards .monitor-name { font-size:clamp(16px, 4.2cqw, 21px) }
+#monitorCards .monitor-model {
+  font-size:clamp(11px, 2.8cqw, 14px);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  margin-top:4px;
+}
+#monitorCards .monitor-readout { grid-area:level; margin:0 0 9px; padding:0; align-items:baseline }
+#monitorCards .monitor-percent { font-size:clamp(32px,min(10cqw,9cqh),54px) }
+#monitorCards .range-wrap { grid-area:slider }
+#monitorCards .monitor-error { grid-area:error; margin:4px 0 0; font-size:11px; overflow-wrap:anywhere }
+.device-art {
+  grid-area:art;
+  position:relative;
+  min-height:0;
+  min-width:0;
+  pointer-events:none;
+}
+.device-art > svg {
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:88%;
+  height:92%;
+  max-width:490px;
+  max-height:376px;
+  stroke:none;
+  stroke-width:1;
+  fill:none;
+}
+.device-art svg path, .device-art svg circle { vector-effect:none }
+.device-art .device-shade { opacity:var(--shade); transition:opacity .17s linear }
+
+/* Keep the picture alongside the controls when stacking multiple displays. */
+#Brightness:has(.monitor-card:nth-child(2)) .brightness-console {
+  grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);
+}
+#Brightness:has(.monitor-card:nth-child(3)) .brightness-console { gap:12px }
+#monitorCards:has(.monitor-card:nth-child(3)) { gap:10px }
+#monitorCards:has(.monitor-card:nth-child(2)) .monitor-card {
+  grid-template-columns:minmax(0, 40fr) minmax(0, 60fr);
+  grid-template-rows:minmax(min-content,1fr) auto auto auto;
+  grid-template-areas:"art title" "art level" "art slider" "error error";
+  column-gap:clamp(10px,3.5cqw,24px);
+  padding:clamp(14px,3.4cqw,26px);
+  padding-left:clamp(10px,2.4cqw,20px);
+}
+#monitorCards:has(.monitor-card:nth-child(2)) .monitor-heading { align-self:start }
+#monitorCards:has(.monitor-card:nth-child(2)) .monitor-name { font-size:clamp(15px,3.25cqw,20px) }
+#monitorCards:has(.monitor-card:nth-child(2)) .monitor-model { font-size:clamp(11px,2.25cqw,14px) }
+#monitorCards:has(.monitor-card:nth-child(2)) .monitor-percent { font-size:clamp(27px,6.3cqw,44px) }
+#monitorCards:has(.monitor-card:nth-child(2)) .device-art svg { width:100%; height:98% }
+#monitorCards:has(.monitor-card:nth-child(2)) .device-art[data-kind=portrait] svg { height:90% }
+@container displays (max-height:570px) {
+  #monitorCards:has(.monitor-card:nth-child(3)) .monitor-card { padding:10px 15px 10px 9px }
+  #monitorCards:has(.monitor-card:nth-child(3)) .monitor-percent { font-size:26px }
+  #monitorCards:has(.monitor-card:nth-child(3)) .monitor-readout { margin-bottom:3px }
+  #monitorCards:has(.monitor-card:nth-child(3)) .range-labels { margin-top:4px }
+  #monitorCards:has(.monitor-card:nth-child(3)) .monitor-model { margin-top:1px }
+  #monitorCards:has(.monitor-card:nth-child(3)) .monitor-name { font-size:15px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .device-art .device-shade { transition:none }
+}

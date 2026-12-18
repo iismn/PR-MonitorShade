@@ -88,7 +88,7 @@ namespace MonitorShade
         internal object WebSnapshot()
         {
             return monitors.OrderBy(m => m.X).ThenBy(m => m.Y).Select(m => new {
-                id = m.Id, name = m.Name, device = m.Device, primary = m.Primary,
+                id = m.Id, name = m.Name, device = m.Device, primary = m.Primary, laptop = m.BuiltIn,
                 width = m.Width, height = m.Height, x = m.X, y = m.Y,
                 supported = m.Supported, selected = IsSelected(m.Id),
                 percent = desired.ContainsKey(m.Id) ? desired[m.Id] : m.Percent,

@@ -123,7 +123,7 @@ namespace MonitorShade
             if (e.Request.Method == "GET" && e.Request.Uri.StartsWith(Origin + "/", StringComparison.Ordinal))
             {
                 string name = e.Request.Uri.Substring(Origin.Length + 1);
-                if (name == "index.html" || name == "app.js" || name == "app.css")
+                if (name == "index.html" || name == "app.js" || name == "app.css" || name == "brightness.css" || name == "devices.js")
                 { stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("MonitorShade.Web." + name); mime = name.EndsWith(".html") ? "text/html; charset=utf-8" : name.EndsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8"; }
                 else if (new[] { "Pretendard-Regular.ttf", "Pretendard-SemiBold.ttf", "Manrope-Light.ttf", "Manrope-Regular.ttf" }.Contains(name))
                 { var resource = Application.GetResourceStream(new Uri("pack://application:,,,/MonitorShade;component/fonts/" + name.ToLowerInvariant())); stream = resource == null ? null : resource.Stream; mime = "font/ttf"; }

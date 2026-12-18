@@ -2,9 +2,9 @@
 
 MonitorShade는 Windows용 모니터 관리 프로그램입니다. 화면 보호, DDC/CI 밝기 조절, 창 배치 기능을 제공합니다.
 
-**Windows 1.18.14** · 공개 릴리즈 **1.18.11**
+**Windows 1.18.17**
 
-[MonitorShade.exe 다운로드](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.11/MonitorShade.exe) · [릴리즈 정보](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.11)
+[MonitorShade.exe 다운로드](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.17/MonitorShade.exe) · [릴리즈 정보](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.17)
 
 ## 실행 조건
 

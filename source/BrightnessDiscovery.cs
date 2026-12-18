@@ -15,7 +15,7 @@ namespace MonitorShade
         internal static DdcMonitor Placeholder(ConnectedDisplay display, string status)
         {
             return new DdcMonitor { Id = Id(display.MonitorId, display.DeviceName, 0), Device = display.DeviceName,
-                Name = DdcWorker.MonitorName(display.MonitorId, display.DeviceName), Primary = display.Primary,
+                Name = DdcWorker.MonitorName(display.MonitorId, display.DeviceName), Primary = display.Primary, BuiltIn = display.BuiltIn,
                 X = display.Bounds.X, Y = display.Bounds.Y, Width = display.Bounds.Width, Height = display.Bounds.Height,
                 Status = status };
         }
@@ -29,7 +29,7 @@ namespace MonitorShade
                 if (found.Length == 0) result.Add(Placeholder(display, missingStatus));
                 else foreach (var item in found) {
                     item.X = display.Bounds.X; item.Y = display.Bounds.Y;
-                    item.Width = display.Bounds.Width; item.Height = display.Bounds.Height; item.Primary = display.Primary;
+                    item.Width = display.Bounds.Width; item.Height = display.Bounds.Height; item.Primary = display.Primary; item.BuiltIn = display.BuiltIn;
                     result.Add(item);
                 }
             }

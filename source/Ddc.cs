@@ -48,6 +48,7 @@ namespace MonitorShade
         public string Id = "", Device = "", Name = "", Status = "", Capabilities = "";
         public int X, Y, Width, Height, PhysicalIndex;
         public bool Primary, Supported, Verified;
+        [XmlIgnore] public bool BuiltIn;
         public uint Current, Maximum;
         public int BeforeChangePercent = -1;
         public float PeakNits, FullFrameNits;

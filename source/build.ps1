@@ -38,7 +38,7 @@ $arguments += @("$PSScriptRoot\MonitorShade.cs", "$PSScriptRoot\SettingsForm.cs"
 $arguments += @("$PSScriptRoot\DesktopRecovery.cs", "$PSScriptRoot\RecoveryVerification.cs")
 $arguments += @("$PSScriptRoot\WallpaperRegions.cs", "$PSScriptRoot\WallpaperVerification.cs")
 $arguments += @("$PSScriptRoot\BrightnessSync.cs", "$PSScriptRoot\ManualShade.cs", "$PSScriptRoot\ManualShadeVerification.cs")
-$arguments += @("$PSScriptRoot\DisplayRecovery.cs", "$PSScriptRoot\DisplayRecoveryVerification.cs")
+$arguments += @("$PSScriptRoot\DisplayKind.cs", "$PSScriptRoot\DisplayRecovery.cs", "$PSScriptRoot\DisplayRecoveryVerification.cs")
 $arguments += @("$PSScriptRoot\SettingsWindow.cs", "$PSScriptRoot\Appearance.cs", "$PSScriptRoot\BrightnessControls.cs", "$PSScriptRoot\AppearanceVerification.cs", "/resource:$fontResources,MonitorShade.g.resources")
 $arguments += @('UiMotion.cs', 'LayoutBindings.cs', 'UiText.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $arguments += Join-Path $PSScriptRoot 'BrightnessToastVerification.cs'
@@ -58,7 +58,7 @@ $arguments += @("$PSScriptRoot\BackdropCapture.cs", "$PSScriptRoot\CompositedBac
 $arguments += @('WebRuntime.cs', 'WebUi.cs', 'WebSettings.cs', 'WebUiVerification.cs', 'WebLiveVerification.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 foreach ($name in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll')) { $arguments += "/resource:$webSdk\lib\net462\$name,MonitorShade.WebRuntime.$name" }
 $arguments += "/resource:$webSdk\runtimes\win-x64\native\WebView2Loader.dll,MonitorShade.WebRuntime.WebView2Loader.dll"
-foreach ($name in @('index.html','app.css','app.js')) { $arguments += "/resource:$PSScriptRoot\web\$name,MonitorShade.Web.$name" }
+foreach ($name in @('index.html','app.css','app.js','devices.js','brightness.css')) { $arguments += "/resource:$PSScriptRoot\web\$name,MonitorShade.Web.$name" }
 foreach ($name in @('WebView2-LICENSE.txt','WebView2-NOTICE.txt')) { $arguments += "/resource:$PSScriptRoot\licenses\$name,MonitorShade.Licenses.$name" }
 & $compiler $arguments
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }

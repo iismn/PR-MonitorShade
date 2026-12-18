@@ -48,8 +48,16 @@ namespace MonitorShade
                     report.Add("PASS: Chromium native caption dragging/double-click support is enabled");
                     WebLiveVerification.CheckResizeEdges(form, report, false);
                     await check("document.querySelectorAll('.monitor-card').length===2", "Two preview monitors are rendered");
+                    await check("document.querySelectorAll('.device-art svg').length===2 && document.querySelector('.device-art[data-kind=portrait]') && document.querySelector('.device-art[data-kind=monitor]')", "Each card renders its display orientation");
+                    await check("document.querySelector('main').scrollHeight<=document.querySelector('main').clientHeight+1", "All brightness controls fit inside the available window");
+                    double previousWidth = form.Width, previousHeight = form.Height;
+                    form.Width = form.MinWidth; form.Height = form.MinHeight;
+                    form.PreviewDiscovery(4);
+                    await check("document.querySelectorAll('.monitor-card').length===1 && document.querySelector('.device-art[data-kind=notebook] svg')", "A built-in Windows display shows a notebook");
+                    await check("document.querySelector('.stepper').getBoundingClientRect().bottom<=innerHeight && document.querySelector('.monitor-card .range-wrap').getBoundingClientRect().bottom<=innerHeight", "No clipping at minimum size");
+                    form.Width = previousWidth; form.Height = previousHeight;
                     form.PreviewDiscovery(0);
-                    await check("document.querySelectorAll('.monitor-card').length===1", "Disconnect removes the old brightness card without reopening settings");
+                    await check("document.querySelectorAll('.monitor-card').length===1 && document.querySelector('.device-art[data-kind=monitor]')", "Disconnect removes the old brightness card without reopening settings");
                     form.PreviewDiscovery(1);
                     await check("document.querySelectorAll('.monitor-card').length===2 && document.querySelector('.monitor-card input[type=range]').disabled && document.querySelector('.monitor-card input[type=checkbox]').disabled", "A new unsupported monitor appears with both brightness controls disabled");
                     await check("document.querySelector('.monitor-card .ddc-label').textContent.includes('사용 불가') && document.querySelector('.monitor-card .monitor-percent').hidden && document.querySelector('.monitor-card .monitor-error').textContent.includes('미지원')", "Unavailable DDC is explained without displaying a false zero-percent reading");

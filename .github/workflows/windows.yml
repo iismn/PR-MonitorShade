@@ -1,0 +1,47 @@
+name: Windows
+on:
+  push:
+    branches: [window, codex/monitorshade-windows]
+    paths: ["source/**", "test.ps1", ".github/workflows/windows.yml"]
+  pull_request:
+    branches: [window]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build .NET Framework 4.8 x64
+        run: .\source\build.ps1
+      - name: Test display handling and WebView2
+        run: |
+          try { .\test.ps1 -IncludeUi }
+          finally {
+            Get-ChildItem tests -Filter '*.txt' | ForEach-Object {
+              Select-String -Path $_.FullName -Pattern '^FAIL:' | ForEach-Object { Write-Output $_.Line }
+            }
+          }
+      - name: Verify and package
+        run: |
+          $version = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path MonitorShade.exe).Path).Version.ToString(3)
+          if (-not (Select-String -SimpleMatch -Quiet -Path source/web/index.html -Pattern ">$version</span>")) { throw "Web and app versions differ" }
+          $hash = (Get-FileHash MonitorShade.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MonitorShade.exe" | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonitorShade-Windows
+          path: |
+            MonitorShade.exe
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

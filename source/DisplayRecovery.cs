@@ -18,19 +18,20 @@ namespace MonitorShade
     {
         internal string DeviceName, MonitorId;
         internal Rectangle Bounds;
-        internal bool Primary;
+        internal bool Primary, BuiltIn;
         internal static ConnectedDisplay[] Read()
         {
             // Screen.AllScreens caches its fallback display if enumeration happens during a
             // screen saver or desktop transition. Read the live topology on every retry instead.
             var connected = new List<ConnectedDisplay>();
+            var panels = DisplayKind.InternalPanels();
             bool complete = DdcNative.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr monitor, IntPtr dc, ref DdcNative.RECT bounds, IntPtr context)
             {
                 var info = new DdcNative.MONITORINFO { Size = Marshal.SizeOf(typeof(DdcNative.MONITORINFO)) };
                 if (!DdcNative.GetMonitorInfo(monitor, ref info)) return false;
                 var device = new DdcNative.DISPLAY_DEVICE { Size = Marshal.SizeOf(typeof(DdcNative.DISPLAY_DEVICE)) };
                 string id = DdcNative.EnumDisplayDevices(info.Device, 0, ref device, 1) ? device.Id : "";
-                connected.Add(new ConnectedDisplay { DeviceName = info.Device, MonitorId = id ?? "", Primary = (info.Flags & 1) != 0,
+                connected.Add(new ConnectedDisplay { DeviceName = info.Device, BuiltIn = panels.Contains(info.Device), MonitorId = id ?? "", Primary = (info.Flags & 1) != 0,
                     Bounds = Rectangle.FromLTRB(info.Monitor.Left, info.Monitor.Top, info.Monitor.Right, info.Monitor.Bottom) });
                 return true;
             }, IntPtr.Zero);

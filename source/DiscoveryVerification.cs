@@ -8,10 +8,15 @@ namespace MonitorShade
     {
         internal static void Run(Action<bool, string> check)
         {
-            var a = new ConnectedDisplay { DeviceName = "DISPLAY1", MonitorId = "monitor-a", Primary = true, Bounds = new Rectangle(0, 0, 1920, 1080) };
+            check(new uint[] {6, 11, 13, 0x80000000u}.All(DisplayKind.Embedded) &&
+                !new uint[] {0, 4, 5, 10, 12, 15, 16, 0xffffffffu}.Any(DisplayKind.Embedded),
+                "Only internal panel connections use the laptop illustration");
+            var a = new ConnectedDisplay { DeviceName = "DISPLAY1", MonitorId = "monitor-a", Primary = true, BuiltIn = true, Bounds = new Rectangle(0, 0, 1920, 1080) };
             var b = new ConnectedDisplay { DeviceName = "DISPLAY2", MonitorId = "monitor-b", Bounds = new Rectangle(-1080, 0, 1080, 1920) };
             var ready = BrightnessDiscovery.Placeholder(a, ""); ready.Supported = true; ready.Current = 60; ready.Maximum = 100;
             var initial = BrightnessDiscovery.Merge(new[] { a }, new[] { ready }, BrightnessDiscovery.Checking);
+            check(initial[0].BuiltIn && BrightnessDiscovery.Placeholder(a, "").BuiltIn &&
+                !BrightnessDiscovery.Placeholder(b, "").BuiltIn, "Internal panel state survives a DDC scan");
             var added = BrightnessDiscovery.Merge(new[] { a, b }, initial, BrightnessDiscovery.Checking);
             check(added.Length == 2 && added[0].Supported && !added[1].Supported && added[1].Status == BrightnessDiscovery.Checking,
                 "New display appears before DDC completes without disabling the existing display");
@@ -60,7 +65,12 @@ namespace MonitorShade
             var first = discoveryPreviewBackup[0];
             var second = new DdcMonitor { Id = "new-monitor", Device = "DISPLAY9", Name = "External display", X = -1920,
                 Width = 1920, Height = 1080, Current = 42, Maximum = 100, Supported = stage == 2, Status = stage == 2 ? "" : BrightnessDiscovery.Unavailable };
-            if (stage == 3) { SetSnapshot(discoveryPreviewBackup); discoveryPreviewBackup = null; }
+            if (stage == 4) {
+                var panel = new DdcMonitor { Id = "preview-panel", Name = "Internal display", Device = "DISPLAY7",
+                    BuiltIn = true, Primary = true, Width = 1920, Height = 1200, Supported = true, Current = 44, Maximum = 100 };
+                SetSnapshot(new[] { panel });
+            }
+            else if (stage == 3) { SetSnapshot(discoveryPreviewBackup); discoveryPreviewBackup = null; }
             else SetSnapshot(stage == 0 ? new[] { first } : new[] { first, second });
         }
     }

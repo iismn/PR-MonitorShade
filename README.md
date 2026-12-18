@@ -7,11 +7,11 @@
 
 <br><br>
 
-<a href="https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.11/MonitorShade.exe"><img src="docs/images/download-windows.svg" alt="Download MonitorShade 1.18.11 for Windows" width="260" height="56"></a>
+<a href="https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.17/MonitorShade.exe"><img src="docs/images/download-windows.svg" alt="Download MonitorShade 1.18.17 for Windows" width="260" height="56"></a>
 
-**1.18.11 · Windows 10 / 11 · x64**
+**1.18.17 · Windows 10 / 11 · x64**
 
-[Release notes](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.11) · [User guide](docs/user-guide.md) · [Issues](https://github.com/iismn/PR-MonitorShade/issues)
+[Release notes](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.17) · [User guide](docs/user-guide.md) · [Issues](https://github.com/iismn/PR-MonitorShade/issues)
 
 [Brightness](#brightness) · [OLED Protection](#oled-protection) · [Window Layout](#window-layout)
 
@@ -25,9 +25,9 @@
 
 <sub>Recorded in the app with demo monitors.</sub>
 
-New displays appear automatically. Each display shows whether DDC/CI brightness control is available.
+The cards resize with the window. A laptop or monitor illustration follows the display type, orientation and brightness. New displays appear automatically. Each display shows whether DDC/CI brightness control is available.
 
-**In the Windows source build (1.18.14)**, MonitorShade restores the last brightness you set when it starts. Linked monitors share a level. Other monitors keep their own. Temporary idle dimming does not change the saved level. You can also use your keyboard’s display brightness keys.
+MonitorShade restores the last brightness you set when it starts. Linked monitors share a level. Other monitors keep their own. Temporary idle dimming does not change the saved level. You can also use your keyboard’s display brightness keys.
 
 <br>
 
@@ -89,7 +89,7 @@ WebView2 is included with Windows 11 and already installed on most Windows 10 PC
 - Brightness control requires DDC/CI support.
 - Desktop blur requires Windows 11 22H2+ with transparency effects enabled.
 
-1. [Download MonitorShade.exe](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.11/MonitorShade.exe) to a writable folder.
+1. [Download MonitorShade.exe](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.17/MonitorShade.exe) to a writable folder.
 2. Run the EXE. It starts in the system tray.
 3. Press **Ctrl + Alt + F11** to open settings.
 4. Select monitors and a timeout. **Automatic monitoring** is on by default.
@@ -114,6 +114,6 @@ Settings are stored beside the EXE in `MonitorShade.settings.xml`. To update, ex
 
 ---
 
-[Download 1.18.11](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.11/MonitorShade.exe) · [User guide (Korean)](docs/user-guide.md) · [Build guide (Korean)](docs/technical-guide.md) · [Report an issue](https://github.com/iismn/PR-MonitorShade/issues)
+[Download 1.18.17](https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.17/MonitorShade.exe) · [User guide (Korean)](docs/user-guide.md) · [Build guide (Korean)](docs/technical-guide.md) · [Report an issue](https://github.com/iismn/PR-MonitorShade/issues)
 
 [Fonts](source/fonts/README.md) · [WebView2 notices](source/licenses) · [Demo recording source](docs/tools/README.md)
