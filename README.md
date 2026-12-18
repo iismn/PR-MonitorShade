@@ -6,11 +6,11 @@
 
 <img src="docs/images/mac-web-evening-Brightness.jpg" alt="MonitorShade for macOS — brightness sync and monitor controls" width="1120">
 
-<sub>MonitorShade 1.18.15 · Mac settings with preview displays.</sub>
+<sub>MonitorShade 1.18.16 · iismn · iismn.ws@gmail.com</sub>
 
 <br><br>
 
-[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.15/MonitorShade-macOS.zip)
+[**Download for macOS**](https://github.com/iismn/PR-MonitorShade/releases/download/mac-v1.18.16/MonitorShade-macOS.zip)
 
 **macOS 14+ · Apple silicon / Intel · Native app**
 

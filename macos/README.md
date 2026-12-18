@@ -32,6 +32,8 @@ The bundle identifier remains `haus.grey.DockMonitor`. Profiles remain in:
 
 The old single `profile.json` migrates to the profile library without deleting the original. Each write keeps `profiles.previous.json`; profile deletion creates a separate JSON backup. New window shortcuts and appearance preferences use the existing app's UserDefaults domain. No user profiles, monitor serial numbers, diagnostics or backups from the supplied `outputs` directory are included in this repository.
 
+The local diagnostics file contains only counts, timing and boolean settings. Display identities and profile names are excluded.
+
 A setup stores monitor identities, positions, primary display, logical and pixel resolution, refresh rate, rotation, mirroring, brightness and protection settings. A reconnect restores only a fully matched display set. Resolution and refresh rate must exist in the current connection's advertised modes. Failures restore the previous arrangement when possible.
 
 ## Screen protection

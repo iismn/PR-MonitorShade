@@ -45,6 +45,7 @@ import WebKit
                         try data.write(to:directory.appendingPathComponent(mode+"-"+page+".png"))
                     }
                 }
+                try await verify("document.getElementById('author').textContent==='iismn · iismn.ws@gmail.com'")
                 web.navigate("General");try await wait(450)
                 try await verify("document.querySelector('[for=M4Compatibility]').closest('.setting-row').textContent.trim()==='호환성최대화' && !document.querySelector('[data-message=CompatibilityStatus]')")
                 for flag in [true,false] {

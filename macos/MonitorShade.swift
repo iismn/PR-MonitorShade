@@ -731,20 +731,22 @@ final class MonitorStore: ObservableObject {
     func writeDiagnostics() {
         if previewMode { return }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
+        // Keep the report limited to aggregate state. Device IDs, display names,
+        // profiles and free-form system errors stay out of shareable diagnostics.
         struct Diagnostic: Encodable {
-            var current: [Monitor]; var saved: Profile?; var profiles: [Profile]; var status: String
-            var selectedProfileID: String; var linkedBrightness: Bool
-            var autoRestore: Bool; var loginEnabled: Bool; var loginMessage: String
-            var oledProtectionEnabled: Bool; var oledIdleSeconds: Int; var oledBlankedDisplayIDs: [UInt32]
-            var oledDetectionMode: String; var oledProtectedDisplayIDs: [UInt32]
-            var oledKeyboardCounterAvailable: Bool
-            var ddc: [String:String]
+            let displayCount, externalCount, brightnessSupportedCount: Int
+            let linkedBrightness, autoRestore, loginEnabled, compatibilityEnabled: Bool
+            let oledProtectionEnabled, oledKeyboardCounterAvailable: Bool
+            let oledIdleSeconds, oledBlankedCount, oledProtectedCount: Int
+            let contentDetection: Bool
         }
-        let d = Diagnostic(current:monitors,saved:profile,profiles:profiles,status:status,selectedProfileID:selectedProfileID,linkedBrightness:linkedBrightness,autoRestore:autoRestore,loginEnabled:loginEnabled,loginMessage:loginMessage,
-            oledProtectionEnabled:oled.enabled,oledIdleSeconds:oled.seconds,oledBlankedDisplayIDs:oled.blankedDisplayIDs,
-            oledDetectionMode:oled.settings.mode,oledProtectedDisplayIDs:oled.protectedDisplayIDs,
-            oledKeyboardCounterAvailable:oled.keyboardCounterAvailable,
-            ddc:brightness.mapValues { "\($0.message) | \(Int($0.percent.rounded()))% | max \($0.maximum)" })
+        let d = Diagnostic(displayCount:monitors.count, externalCount:externalMonitors.count,
+            brightnessSupportedCount:brightness.values.filter { $0.supported }.count,
+            linkedBrightness:linkedBrightness, autoRestore:autoRestore, loginEnabled:loginEnabled,
+            compatibilityEnabled:compatibilityEnabled, oledProtectionEnabled:oled.enabled,
+            oledKeyboardCounterAvailable:oled.keyboardCounterAvailable, oledIdleSeconds:oled.seconds,
+            oledBlankedCount:oled.blankedDisplayIDs.count, oledProtectedCount:oled.protectedDisplayIDs.count,
+            contentDetection:oled.settings.mode == "content")
         if let data = try? encoder.encode(d) { try? data.write(to:directory.appendingPathComponent("diagnostics.json"),options:.atomic) }
     }
 }
