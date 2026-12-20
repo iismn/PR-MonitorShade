@@ -28,13 +28,13 @@ namespace MonitorShade
                 using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("MonitorShade.Licenses." + name))
                 using (var reader = new System.IO.StreamReader(stream)) webLicenses += "\n\n" + name + "\n\n" + reader.ReadToEnd();
             webUi = new WebUi(this, WebState, WebCommand);
+            webUi.ApplyFallbackTheme(!dark, appearance.KoreanFont);
             Content = webUi;
         }
         private static string Css(M.Color c) { return c.R + "," + c.G + "," + c.B; }
         internal object WebState()
         {
-            double hour = previewHour ?? appearance.Hour(DateTime.Now);
-            var p = DayPalette.At(hour);
+            var p = DayPalette.Monochrome(!dark);
             var fields = new Dictionary<string, object>();
             foreach (string name in WebChecks) fields[name] = Find<ToggleButton>(name).IsChecked == true;
             foreach (string name in WebNumbers) fields[name] = Find<TextBox>(name).Text;
@@ -48,13 +48,12 @@ namespace MonitorShade
             bool highContrast = SystemParameters.HighContrast;
             webUi.PaintResizeBand(p.Background, webGlass, highContrast);
             return new {
-                version = "1.18.17", language = appearance.Language, translations = UiText.English,
-                masterWarmth = DayPalette.MasterWarmthAt(hour),
+                version = "1.20.4", language = appearance.Language, translations = UiText.English,
                 appliedCenterPercent = appliedCenterPercent,
                 layoutShortcuts = draftLayoutShortcuts.Select(b => new { action = b.Action, modifiers = b.Modifiers, key = b.Key }).ToArray(),
                 appliedShortcuts = appliedLayoutShortcuts.Select(b => new { action = b.Action, modifiers = b.Modifiers, key = b.Key }).ToArray(), preview = preview, glass = webGlass, highContrast = highContrast,
                 maximized = WindowState == WindowState.Maximized,
-                palette = new { background = Css(p.Background), panel = Css(p.Panel), raised = Css(p.Raised), line = Css(p.Line), soft = Css(p.Soft), accent = Css(p.Accent), ink = Css(p.Ink), text = Css(p.Text), muted = Css(p.Muted), aura = Css(p.Aura), light = p.Light },
+                palette = new { background = Css(p.Background), light = p.Light },
                 font = appearance.KoreanFont, time = Find<TextBlock>("ThemeTime").Text,
                 fields = fields, messages = messages, enabled = enabled,
                 monitors = brightnessPage.WebSnapshot(),

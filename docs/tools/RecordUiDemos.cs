@@ -48,10 +48,11 @@ internal static class RecordUiDemos
                 if (!(bool)ui.GetType().GetProperty("Ready", Instance).GetValue(ui, null)) throw new Exception("WebView2 did not become ready.");
                 core = (CoreWebView2)ui.GetType().GetProperty("Core", Instance).GetValue(ui, null);
                 await Task.Delay(1000);
+                await Script("if (document.querySelector('#openDisplaySettings')) monitorShadeNavigate('Brightness')");
                 await Script("document.querySelector('#Language').value='1';document.querySelector('#Language').dispatchEvent(new Event('change'));document.querySelector('#AppearanceMode').value='1';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'));document.querySelector('#masterRange').value=45;document.querySelector('#masterRange').dispatchEvent(new Event('input',{bubbles:true}))");
                 // WebView2 captures do not contain the DWM surface. Use the app's
                 // own background variable as the base, exactly as in its UI tests.
-                await Script("document.documentElement.style.background='rgb(var(--background))'");
+                await Script("document.documentElement.style.background='rgb('+monitorShadeState.palette.background+')'");
                 await Task.Delay(1500);
                 await Check("monitorShadeState.preview && monitorShadeState.monitors.length===2", "Released app UI is in preview mode.");
                 await Check("document.documentElement.lang==='en'", "README captures use the English interface.");
@@ -61,7 +62,7 @@ internal static class RecordUiDemos
                 foreach (var sample in new[] { new { Name = "morning", Hour = 9.0 }, new { Name = "day", Hour = 14.0 }, new { Name = "evening", Hour = 20.0 }, new { Name = "night", Hour = 0.0 } }) {
                     SetHour(sample.Hour); await Task.Delay(1500);
                     await Capture(Path.Combine(output, "appearance-" + sample.Name + ".png"));
-                    await Check("monitorShadeState.masterWarmth===" + (sample.Hour == 9 || sample.Hour == 14 ? "0" : "1"), sample.Name + " card uses the expected time-based colors.");
+                    await Check("monitorShadeState.palette.light===" + (sample.Hour == 9 || sample.Hour == 14 ? "true" : "false"), sample.Name + " uses the expected monochrome theme.");
                 }
                 SetHour(9); await Script("monitorShadeNavigate('Layout')"); await Task.Delay(1500);
                 await Capture(Path.Combine(output, "window-layout.png"));

@@ -1,5 +1,6 @@
 # Built application and per-user settings
 /MonitorShade.exe
+/Display Manager.exe
 /MonitorShade.settings.xml
 /MonitorShade.settings.xml.tmp
 *.pdb

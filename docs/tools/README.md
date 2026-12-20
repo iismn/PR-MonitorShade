@@ -18,7 +18,7 @@ Run from the repository root on Windows with .NET Framework 4.8 and WebView2.
 The pinned WebView2 SDK must already exist in `.build/webview2` (created by the application build).
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\docs\tools\record-demos.ps1 -ApplicationPath .\MonitorShade.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File .\docs\tools\record-demos.ps1 -ApplicationPath '.\Display Manager.exe'
 python .\docs\tools\encode-demos.py .\.build\readme-recordings .\docs\images
 ```
 

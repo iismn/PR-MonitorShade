@@ -31,8 +31,10 @@ namespace MonitorShade
                             await Task.Delay(100);
                         }
                         if (actual != "true") {
-                            report.Add("INFO: UI state " + await core.ExecuteScriptAsync("JSON.stringify({error:window.monitorShadeError,master:monitorShadeState.master,monitors:monitorShadeState.monitors.map(m=>m.percent),dot:document.querySelector('#dotBrightness').dataset.value,number:document.querySelector('#masterPercent')._value,target:document.querySelector('#masterPercent')._target})"));
+                            report.Add("INFO: UI state " + await core.ExecuteScriptAsync("JSON.stringify({error:window.monitorShadeError,master:monitorShadeState.master,monitors:monitorShadeState.monitors.map(m=>m.percent),number:document.querySelector('#masterPercent')._value,target:document.querySelector('#masterPercent')._target})"));
                             if (name.Contains("translation")) report.Add("INFO: Untranslated text " + await core.ExecuteScriptAsync("JSON.stringify([...document.querySelectorAll('p,label,h1,h2,summary,button,.sub-label,.monitor-model')].filter(n=>/[가-힣]/.test(n.textContent)).map(n=>n.textContent))"));
+                            if (name.Contains("align their labels")) report.Add("INFO: Brightness alignment " + await core.ExecuteScriptAsync("window.brightnessAlignment"));
+                            if (name.Contains("disclosure") || name.Contains("topic height")) report.Add("INFO: Disclosure measurements " + await core.ExecuteScriptAsync("window.disclosureResult"));
                             throw new Exception("FAIL: " + name + " => " + actual);
                         }
                         report.Add("PASS: " + name);
@@ -40,33 +42,54 @@ namespace MonitorShade
                     await core.ExecuteScriptAsync("document.fonts.ready.then(()=>window.fontsReady=true)");
                     await Task.Delay(800);
                     await check("!window.monitorShadeError && !!window.monitorShadeState", "Local Chromium UI loads without JavaScript errors");
-                    await check("document.fonts.check('16px Pretendard', '한글 획 두께') && document.fonts.check('600 16px Pretendard', '함께 조절')", "Embedded Pretendard Regular and SemiBold load");
-                    await check("getComputedStyle(document.body).fontFamily.includes('Pretendard')", "1.15.1 Pretendard face is restored");
-                    await check("getComputedStyle(document.querySelector('.sync-row label')).fontWeight==='400' && getComputedStyle(document.querySelector('.monitor-name')).fontWeight==='600'", "Body and heading use distinct real Regular/SemiBold weights");
-                    await check("[...document.fonts].filter(f=>f.family==='Pretendard').every(f=>f.status==='loaded')", "Both Pretendard faces are downloaded from embedded resources");
+                    await VerifyWelcome(core, path, check);
+                    await check("document.title==='Display Manager.' && document.querySelector('.wordmark-prefix').textContent==='Display' && document.querySelector('#captionSection').textContent.trim()==='Brightness.' && !document.querySelector('.wordmark img,.wordmark svg')",
+                        "The native title stays Display Manager and the text header identifies Brightness");
+                    await core.ExecuteScriptAsync("Promise.all([document.fonts.load('600 16px SUIT','한글'),document.fonts.load('16px \"Space Grotesk\"','MonitorShade'),document.fonts.load('16px \"Space Mono\"','Ctrl')]).then(f=>window.newFontsLoaded=f.every(a=>a.length>0))");
+                    await check("window.newFontsLoaded && getComputedStyle(document.body).fontFamily.includes('SUIT')", "All three embedded typefaces load from the app");
+                    await check("getComputedStyle(document.querySelector('#masterPercent')).fontFamily.includes('Space Grotesk') && getComputedStyle(document.querySelector('#version')).fontFamily.includes('Space Mono')", "Brightness and shortcut typography use their assigned families");
+                    await check("getComputedStyle(document.querySelector('.sync-row label')).fontWeight==='400' && getComputedStyle(document.querySelector('.monitor-name')).fontWeight==='600'", "Labels and headings use distinct Regular and SemiBold weights");
+                    await check("monitorShadeState.font==='SUIT'", "SUIT is the default Korean appearance setting");
                     if (!core.Settings.IsNonClientRegionSupportEnabled) throw new Exception("Native draggable regions disabled");
                     report.Add("PASS: Chromium native caption dragging/double-click support is enabled");
                     WebLiveVerification.CheckResizeEdges(form, report, false);
                     await check("document.querySelectorAll('.monitor-card').length===2", "Two preview monitors are rendered");
-                    await check("document.querySelectorAll('.device-art svg').length===2 && document.querySelector('.device-art[data-kind=portrait]') && document.querySelector('.device-art[data-kind=monitor]')", "Each card renders its display orientation");
-                    await check("document.querySelector('main').scrollHeight<=document.querySelector('main').clientHeight+1", "All brightness controls fit inside the available window");
-                    double previousWidth = form.Width, previousHeight = form.Height;
-                    form.Width = form.MinWidth; form.Height = form.MinHeight;
-                    form.PreviewDiscovery(4);
-                    await check("document.querySelectorAll('.monitor-card').length===1 && document.querySelector('.device-art[data-kind=notebook] svg')", "A built-in Windows display shows a notebook");
-                    await check("document.querySelector('.stepper').getBoundingClientRect().bottom<=innerHeight && document.querySelector('.monitor-card .range-wrap').getBoundingClientRect().bottom<=innerHeight", "No clipping at minimum size");
-                    form.Width = previousWidth; form.Height = previousHeight;
+                    await check("document.querySelector('.device-art[data-shape=monitor] svg') && document.querySelector('.device-art[data-shape=portrait] svg')", "Landscape and portrait displays use their own contour artwork");
+                    form.PreviewDiscovery(6);
+                    await check("document.querySelectorAll('.monitor-card').length===1 && document.querySelector('.device-art[data-shape=notebook] svg')", "An internal laptop panel uses notebook artwork in the same line style");
+                    form.PreviewDiscovery(3);
+                    await check("!document.querySelector('.monitor-symbol,.screen-icon')", "Monitor headings omit decorative screen icons");
+                    await VerifyBrightnessAlignment(check);
+                    await check(@"(() => {
+                        const switchControl = document.querySelector('#BrightnessSync');
+                        const square = [...document.querySelectorAll('input[type=checkbox]')].every(input =>
+                            getComputedStyle(input).borderRadius === '0px' &&
+                            getComputedStyle(input).backgroundColor === 'rgba(0, 0, 0, 0)');
+                        const checked = document.querySelector('.monitor-linked input:checked');
+                        return square && !!checked && getComputedStyle(checked, '::after').content !== 'none' &&
+                            getComputedStyle(switchControl, '::after').borderRadius === '0px';
+                    })()", "Switches and outline-only checkboxes have square corners");
                     form.PreviewDiscovery(0);
-                    await check("document.querySelectorAll('.monitor-card').length===1 && document.querySelector('.device-art[data-kind=monitor]')", "Disconnect removes the old brightness card without reopening settings");
+                    await check("document.querySelectorAll('.monitor-card').length===1", "Disconnect removes the old brightness card without reopening settings");
                     form.PreviewDiscovery(1);
                     await check("document.querySelectorAll('.monitor-card').length===2 && document.querySelector('.monitor-card input[type=range]').disabled && document.querySelector('.monitor-card input[type=checkbox]').disabled", "A new unsupported monitor appears with both brightness controls disabled");
                     await check("document.querySelector('.monitor-card .ddc-label').textContent.includes('사용 불가') && document.querySelector('.monitor-card .monitor-percent').hidden && document.querySelector('.monitor-card .monitor-error').textContent.includes('미지원')", "Unavailable DDC is explained without displaying a false zero-percent reading");
+                    await check("document.querySelector('#ddcDetails summary').textContent.includes('External display') && document.querySelector('#ddcDetails summary').textContent.includes('DDC/CI 사용 불가') && !document.querySelector('#ddcDetails summary').textContent.includes('DISPLAY9')", "Diagnostics show an unsupported monitor by model without exposing the raw device name");
                     await check("document.querySelector('.monitor-card .monitor-model').textContent.includes('External display') && !document.querySelectorAll('.monitor-card input[type=range]')[1].disabled", "New left-hand monitor is ordered correctly while the other monitor remains adjustable");
                     using (var output = File.Create(path + ".ddc-unavailable.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
                     form.PreviewDiscovery(2);
                     await check("[...document.querySelectorAll('.monitor-card input[type=range]')].every(s=>!s.disabled) && document.querySelector('.monitor-card .monitor-percent').hidden===false", "A delayed DDC response enables brightness without a manual refresh");
+                    await check("document.querySelector('#ddcDetails .ddc-monitor-status').textContent==='DDC/CI 지원'", "Diagnostics update when a connected monitor starts responding");
                     form.PreviewDiscovery(3);
-                    await check("document.querySelectorAll('.nav').length===6", "All six settings pages are available");
+                    await check("document.querySelectorAll('.nav').length===7", "The menu and all six settings pages are available");
+                    await core.ExecuteScriptAsync("monitorShadeNavigate('Protection')");
+                    await check("document.querySelector('#Protection.active') && document.querySelectorAll('#displayMap button').length===2 && document.querySelector('#selectionCount').textContent==='2대 선택'",
+                        "Protection uses the same two preview monitors and reports the selection");
+                    await core.ExecuteScriptAsync("document.querySelector('#displayChoices button').focus();document.activeElement.click()");
+                    await check("document.querySelector('#selectionCount').textContent==='1대 선택' && document.activeElement===document.querySelector('#displayChoices button')",
+                        "Changing the monitor selection keeps keyboard focus on that monitor");
+                    await core.ExecuteScriptAsync("document.activeElement.click()");
+                    await check("document.querySelector('#selectionCount').textContent==='2대 선택'", "Protection choice can be restored without moving the pointer");
                     await check("!!document.querySelector('#WatchEnabled.switch') && !document.querySelector('[data-button=Start]')", "Automatic monitoring toggle replaces the Start button");
                     await core.ExecuteScriptAsync("document.querySelector('#WatchEnabled').checked=false;document.querySelector('#WatchEnabled').dispatchEvent(new Event('change'))");
                     await check("monitorShadeState.fields.WatchEnabled===false", "Automatic monitoring toggle reaches the native controller");
@@ -99,14 +122,14 @@ namespace MonitorShade
                     await core.ExecuteScriptAsync("document.querySelector('[data-button=MasterPlus]').click()");
                     await Task.Delay(350);
                     await check("monitorShadeState.monitors.every(m=>m.percent===70)", "Plus button uses the existing synchronized step logic");
-                    await check("document.querySelector('#dotBrightness').dataset.value==='70' && document.querySelectorAll('#dotBrightness circle').length>40", "Ambient card renders the real brightness as scalable dot glyphs");
+                    await check("document.querySelector('#masterPercent').textContent==='70' && document.querySelectorAll('.monitor-contours svg g').length===9", "Brightness readout and nine display contours render");
                     await core.ExecuteScriptAsync("window.originalRequestAnimationFrame=window.requestAnimationFrame;window.requestAnimationFrame=callback=>originalRequestAnimationFrame(now=>callback(now-80))");
                     foreach (int percent in new[] { 0, 100, 70 }) {
                         await core.ExecuteScriptAsync("document.querySelector('#masterRange').value=" + percent + ";document.querySelector('#masterRange').dispatchEvent(new Event('input',{bubbles:true}))"); await Task.Delay(400);
-                        await check("document.querySelector('#dotBrightness').dataset.value==='" + percent + "' && monitorShadeState.monitors.every(m=>m.percent===" + percent + ")", "Dot readout stays synchronized at " + percent + " percent");
+                        await check("document.querySelector('#masterPercent').textContent==='" + percent + "' && monitorShadeState.monitors.every(m=>m.percent===" + percent + ")", "Large percentage stays synchronized at " + percent + " percent");
                     }
                     await core.ExecuteScriptAsync("window.requestAnimationFrame=window.originalRequestAnimationFrame");
-                    await check("!window.monitorShadeError", "A frame timestamp before the input event never produces an invalid dot glyph");
+                    await check("!window.monitorShadeError", "Rapid updates keep the brightness readout valid");
                     await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').value='Backspace';document.querySelector('#settingsSearch').dispatchEvent(new Event('input'))");
                     await check("document.querySelectorAll('.search-result').length===1 && document.querySelector('.search-result').textContent.includes('창 크기 조절')", "Search finds resize shortcut by its key name");
                     await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))"); await Task.Delay(500);
@@ -128,14 +151,12 @@ namespace MonitorShade
                     await check("monitorShadeState.fields.BrightnessStep==='7'", "Shortcut editor updates the native settings controller");
                     await core.ExecuteScriptAsync("monitorShadeNavigate('General')"); await Task.Delay(400);
                     await core.ExecuteScriptAsync("document.querySelector('#AppearanceMode').value='1';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))"); await Task.Delay(350);
-                    await check("monitorShadeState.palette.light && monitorShadeState.fields.AppearanceMode.value===1", "Morning palette is warm and light");
-                    await check("monitorShadeState.masterWarmth===0 && Number(getComputedStyle(document.querySelector('.ambient-master'),'::after').opacity)<.01", "Morning selection restores the green brightness card");
-                    await core.ExecuteScriptAsync("document.querySelector('#UseBackdrop').click()"); await Task.Delay(350);
-                    await check("document.body.classList.contains('solid') && !monitorShadeState.glass", "Blur can be disabled without a capture window");
-                    await core.ExecuteScriptAsync("document.querySelector('#UseBackdrop').click();document.querySelector('#AppearanceMode').value='3';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))"); await Task.Delay(350);
-                    await check("monitorShadeState.fields.UseBackdrop && !monitorShadeState.palette.light", "Blur preference and evening palette restore");
-                    await check("monitorShadeState.masterWarmth===1 && Number(getComputedStyle(document.querySelector('.ambient-master'),'::after').opacity)>.99", "Evening selection crossfades the brightness card to orange and pink");
-                    await check("getComputedStyle(document.querySelector('#dotBrightness')).filter.includes('drop-shadow') && getComputedStyle(document.querySelector('.master-heading')).color!== 'rgb(37, 69, 50)'", "Dot glow and heading tint follow the warm card");
+                    await check("monitorShadeState.palette.light && document.body.classList.contains('light')", "White theme applies to the work area");
+                    await core.ExecuteScriptAsync("document.querySelector('#UseBackdrop').click()");
+                    await check("!document.body.classList.contains('glass') && !monitorShadeState.glass && getComputedStyle(document.querySelector('.app-shell')).backgroundColor==='rgb(255, 255, 255)'", "Turning blur off makes the entire work area opaque");
+                    await core.ExecuteScriptAsync("document.querySelector('#UseBackdrop').click();document.querySelector('#AppearanceMode').value='2';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))");
+                    await check("monitorShadeState.fields.UseBackdrop && !monitorShadeState.palette.light", "Black theme and blur preference apply");
+                    await check("!monitorShadeState.glass || (getComputedStyle(document.querySelector('.app-shell')).backgroundColor.startsWith('color(') && getComputedStyle(document.querySelector('.master-card')).backgroundColor.startsWith('color('))", "When Acrylic is active the main surface and brightness panel let the backdrop through");
                     foreach (string page in new[] { "Protection", "Layout", "Shortcuts", "Help", "General", "Brightness" }) {
                         await core.ExecuteScriptAsync("monitorShadeNavigate('" + page + "')"); await Task.Delay(400);
                         await check("!document.querySelector('#" + page + "').hidden && !window.monitorShadeError", page + " page renders");
@@ -143,6 +164,13 @@ namespace MonitorShade
                         if (page == "Protection") using (var image = File.Create(path + ".protection.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, image);
                         if (page == "Layout") {
                             await check("document.querySelector('.scale-feature').textContent.includes('Backspace') && document.querySelector('.scale-feature').textContent.includes('70%')", "Monitor-ratio resize cycle is discoverable on the layout page");
+                        }
+                        if (page == "Help") {
+                            await check("[...document.querySelectorAll('.help-topic')].length===6 && [...document.querySelectorAll('.help-topic')].every(topic=>topic.querySelector('li strong').textContent==='기능:' && [...topic.querySelectorAll('li strong')].some(label=>label.textContent==='주의:'))", "Each Korean help topic starts with its function and has a note in the list");
+                            await check("[...document.querySelectorAll('.ddc-monitor-title strong')].map(e=>e.textContent).join('|')==='모니터 2 · PG27UCWM|모니터 1 · PG27UCWM' && [...document.querySelectorAll('.ddc-monitor summary')].every(e=>!e.textContent.includes('DISPLAY'))", "Diagnostics use the same monitor numbers as the protection map");
+                            await core.ExecuteScriptAsync("document.querySelector('.ddc-monitor summary').click()");
+                            await check("document.querySelector('.ddc-monitor[open] code').textContent==='DISPLAY5' && document.querySelector('.ddc-monitor[open] li').textContent.includes('Windows 장치 이름:')", "The original Windows name is available in expanded monitor details");
+                            await core.ExecuteScriptAsync("document.querySelector('.ddc-monitor summary').click()");
                         }
                         if (page == "Shortcuts") {
                             await check("document.querySelector('#Shortcuts #layoutShortcutEditor') && document.querySelector('#Shortcuts #LayoutEnabled') && !document.querySelector('#Layout #layoutShortcutEditor')", "Window shortcut editor and enable switch live only in Shortcuts");
@@ -158,8 +186,9 @@ namespace MonitorShade
                     await check("monitorShadeState.language==='EN' && document.documentElement.lang==='en' && document.querySelector('#GeneralTitle').textContent==='General'", "KO/EN selection changes the live UI without restarting");
                     await check("document.activeElement.id==='Language' && document.querySelector('#Language').value==='1'", "Focused language selector keeps EN selected while its options are translated");
                     await check("document.querySelector('.sync-row label').textContent==='Brightness sync' && document.querySelector('#settingsSearch').placeholder==='Search settings'", "Brightness sync label and search placeholder use English");
-                    await check("document.querySelector('#AppearanceMode').options[1].text==='Morning · 09:00' && document.querySelector('[data-caption=close]').getAttribute('aria-label')==='Close'", "Dynamic options and accessibility names use English");
-                    await check("[...document.querySelectorAll('.page,nav,aside')].every(e=>![...e.querySelectorAll('p,label,h1,h2,summary,button,.sub-label,.monitor-model')].some(n=>/[가-힣]/.test(n.textContent)))", "Every settings page and help paragraph has an English translation");
+                    await check("document.querySelector('#AppearanceMode').options[1].text==='White' && document.querySelector('[data-caption=close]').getAttribute('aria-label')==='Close'", "Dynamic options and accessibility names use English");
+                    await check("[...document.querySelectorAll('.page,nav,aside')].every(e=>![...e.querySelectorAll('p,li,label,h1,h2,h3,summary,button,.sub-label,.monitor-model')].some(n=>/[가-힣]/.test(n.textContent)))", "Every settings page and help list has an English translation");
+                    await check("[...document.querySelectorAll('.help-topic')].every(topic=>topic.querySelector('li strong').textContent==='Function:' && [...topic.querySelectorAll('li strong')].some(label=>label.textContent==='Note:')) && document.querySelector('.ddc-monitor-title strong').textContent==='Monitor 2 · PG27UCWM'", "English help uses the same lists and user-facing monitor labels");
                     await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').value='language';document.querySelector('#settingsSearch').dispatchEvent(new Event('input'))");
                     await check("document.querySelector('.search-result').textContent.includes('Language')", "English search finds the language setting");
                     await core.ExecuteScriptAsync("document.querySelector('#clearSearch').click();monitorShadeNavigate('Shortcuts')"); await Task.Delay(400);
@@ -219,8 +248,7 @@ namespace MonitorShade
                         if (!rejected) throw new Exception("FAIL: Invalid bridge command was accepted");
                     }
                     report.Add("PASS: Native bridge rejects unknown commands and invalid brightness/selection values");
-                    await check("getComputedStyle(document.querySelector('.card')).borderRadius==='20px'", "20px translucent card geometry is preserved");
-                    await check("getComputedStyle(document.querySelector('.card')).backgroundColor.startsWith('rgba')", "Cards remain translucent");
+                    await check("getComputedStyle(document.querySelector('.card')).borderRadius==='0px'", "Settings panels use square corners");
                     form.Width = 960; form.Height = 640; await Task.Delay(350);
                     await check("document.documentElement.scrollWidth===document.documentElement.clientWidth && document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1", "Minimum window size remains usable");
                     await core.ExecuteScriptAsync("monitorShadeNavigate('Layout')"); await Task.Delay(400);
@@ -235,8 +263,7 @@ namespace MonitorShade
                     await core.ExecuteScriptAsync("document.querySelector('#AppearanceMode').value='1';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))"); await Task.Delay(1500);
                     await core.ExecuteScriptAsync("document.documentElement.style.background='rgb('+monitorShadeState.palette.background+')'");
                     using (var output = File.Create(path + ".morning.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
-                    await core.ExecuteScriptAsync("document.querySelector('#AppearanceMode').value='4';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))"); await Task.Delay(1500);
-                    await check("monitorShadeState.masterWarmth===1 && Number(getComputedStyle(document.querySelector('.ambient-master'),'::after').opacity)>.99", "Night theme keeps the warm card on the midnight app background");
+                    await core.ExecuteScriptAsync("document.querySelector('#AppearanceMode').value='2';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))"); await Task.Delay(1500);
                     await core.ExecuteScriptAsync("document.documentElement.style.background='rgb('+monitorShadeState.palette.background+')'");
                     using (var output = File.Create(path + ".night.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
                     await core.ExecuteScriptAsync("document.querySelector('#AppearanceMode').value='1';document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))"); await Task.Delay(1500);
@@ -244,7 +271,9 @@ namespace MonitorShade
                     await core.ExecuteScriptAsync("monitorShadeNavigate('Layout')"); await Task.Delay(450);
                     await core.ExecuteScriptAsync("document.activeElement.blur()");
                     using (var output = File.Create(path + ".layout.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
-                    await VerifySidebar(core, path, check);
+                    await VerifyRedesign(core, path, check);
+                    await VerifyHelpMotion(form, core, check);
+                    await CaptureDesignReview(form, core, path, check);
                     report.Add("INFO: No DDC writes, hotkey registrations or preferences changes in preview mode");
                     result = 0;
                 } catch (Exception e) { report.Add(e.ToString()); }
@@ -253,56 +282,366 @@ namespace MonitorShade
             form.Show(); app.Run(); return result;
         }
 
-        private static async Task VerifySidebar(CoreWebView2 core, string path, Func<string, string, Task> check)
+        private static async Task VerifyWelcome(CoreWebView2 core, string path, Func<string, string, Task> check)
         {
-            // Chromium input only: no physical cursor movement or hardware monitor changes.
-            Func<string, bool, Task> pointer = async (selector, click) => {
-                string json = new JavaScriptSerializer().Deserialize<string>(await core.ExecuteScriptAsync(
-                    "(()=>{const r=document.querySelector('" + selector + "').getBoundingClientRect();return JSON.stringify({type:'mouseMoved',x:r.right-16,y:r.top+12})})()"));
-                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", json);
-                if (click) {
-                    await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", json.Replace("mouseMoved", "mousePressed").Replace("}", ",\"button\":\"left\",\"clickCount\":1}"));
-                    await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", json.Replace("mouseMoved", "mouseReleased").Replace("}", ",\"button\":\"left\",\"clickCount\":1}"));
-                }
-                await Task.Delay(450);
-            };
-            await core.ExecuteScriptAsync("monitorShadeNavigate('Brightness')"); await Task.Delay(350);
-            await pointer("#main", true);
-            await check("document.querySelector('#settingsSidebar').clientWidth===80 && getComputedStyle(document.querySelector('.nav>span')).opacity==='0' && document.querySelector('#settingsSearch').inert", "Idle sidebar shows icons and keeps its hidden search field out of the tab order");
-            await core.ExecuteScriptAsync("window.sidebarMainRect=JSON.stringify(document.querySelector('#main').getBoundingClientRect().toJSON())");
-            using (var output = File.Create(path + ".sidebar-collapsed.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
-            await pointer(".nav[data-page=Brightness]", false);
-            await check("document.querySelector('#settingsSidebar').clientWidth===244 && getComputedStyle(document.querySelector('.nav>span')).opacity==='1' && JSON.stringify(document.querySelector('#main').getBoundingClientRect().toJSON())===window.sidebarMainRect", "Hover reveals menu labels without moving or resizing the settings page");
-            using (var output = File.Create(path + ".sidebar-expanded.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
-            await pointer("#main", false);
-            await check("document.querySelector('#settingsSidebar').clientWidth===80 && getComputedStyle(document.querySelector('.nav>span')).opacity==='0'", "Leaving the menu returns to icons without requiring a click");
-            await pointer("#openSearch", true);
-            await pointer("#main", false);
-            await check("document.activeElement.id==='settingsSearch' && document.querySelector('#settingsSidebar').clientWidth===244", "Clicking the magnifier focuses search and holds the sidebar open after pointer exit");
-            await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').value='Backspace';document.querySelector('#settingsSearch').dispatchEvent(new Event('input'))");
-            using (var output = File.Create(path + ".sidebar-search.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
-            await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))"); await Task.Delay(550);
-            await check("document.activeElement.id==='resizeFeature' && !document.querySelector('#Layout').hidden && document.querySelector('#settingsSidebar').clientWidth===80", "Search selection focuses the target setting and releases the expanded sidebar");
-            await core.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))");
-            await check("document.activeElement.id==='settingsSearch' && document.querySelector('#openSearch').getAttribute('aria-expanded')==='true'", "Ctrl+F opens search from a collapsed sidebar");
-            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"key\":\"Escape\",\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
-            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyUp\",\"key\":\"Escape\",\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
-            await check("document.activeElement.id==='openSearch' && document.querySelector('#openSearch').getAttribute('aria-expanded')==='false' && !document.querySelector('#navigation').hidden", "Escape closes search, restores the categories, and returns focus to the magnifier");
+            await check("!document.querySelector('#welcome').hidden && document.querySelector('#settingsShell').inert && document.querySelector('#welcomeTitle').textContent===document.title",
+                "Opening the app shows the welcome page and keeps settings controls out of the tab order");
+            await check(@"(() => {
+                const source = document.querySelector('.welcome-art svg');
+                const target = document.querySelector('[data-destination=Brightness] .module-art svg');
+                return source.innerHTML === target.innerHTML && source.getAttribute('viewBox') === target.getAttribute('viewBox') &&
+                    document.querySelector('#captionSection').textContent.trim() === 'Manager.';
+            })()", "The landing and brightness card use the same line artwork");
+            await core.ExecuteScriptAsync(@"window.welcomeAppearance = monitorShadeState.fields.AppearanceMode.value;
+                document.querySelector('#AppearanceMode').value='1';
+                document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))");
+            await check("monitorShadeState.palette.light", "Welcome uses the selected light theme");
+            await core.ExecuteScriptAsync("document.documentElement.style.background='rgb('+monitorShadeState.palette.background+')'");
+            using (var image = File.Create(path + ".welcome.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, image);
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride", "{\"width\":320,\"height\":568,\"deviceScaleFactor\":1,\"mobile\":false}");
+            await check(@"(() => {
+                const button = document.querySelector('#openDisplaySettings').getBoundingClientRect();
+                const picture = document.querySelector('.welcome-art').getBoundingClientRect();
+                return picture.top >= 0 && picture.bottom <= button.top && button.left >= 0 &&
+                    button.right <= innerWidth && button.bottom <= innerHeight;
+            })()", "Welcome artwork and entry button fit a narrow window");
+            await core.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}");
+            await core.ExecuteScriptAsync(@"document.querySelector('#AppearanceMode').value='2';
+                document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))");
+            await check("!monitorShadeState.palette.light", "Welcome uses the selected dark theme");
+            await core.ExecuteScriptAsync("document.documentElement.style.background='rgb('+monitorShadeState.palette.background+')'");
+            using (var image = File.Create(path + ".welcome-dark.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, image);
+            await core.ExecuteScriptAsync(@"document.documentElement.style.removeProperty('background');
+                document.querySelector('#AppearanceMode').value=welcomeAppearance;
+                document.querySelector('#AppearanceMode').dispatchEvent(new Event('change'))");
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"no-preference\"}]}");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":-90}");
+            await check("!document.querySelector('#welcome').hidden && !document.querySelector('.workspace-track').getAnimations().length", "Scrolling up keeps the welcome page open");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":28}");
+            await check("!document.querySelector('#welcome').hidden && document.querySelector('.workspace-track').style.transform !== '' && document.querySelector('.workspace-track').style.transform !== 'translateY(-100%)'",
+                "A small scroll moves both screens partway without committing the transition");
+            await check(@"(() => {
+                const art = document.querySelector('.entry-art');
+                return !!art && art.getAttribute('aria-hidden')==='true' &&
+                    art.style.transform.includes('scale(') &&
+                    parseFloat(art.style.transform.split('scale(')[1]) < 1 &&
+                    getComputedStyle(document.querySelector('.welcome-art')).visibility==='hidden';
+            })()", "Landing art follows the scroll and shrinks without showing a duplicate");
+            await check("!document.querySelector('#welcome').hidden && getComputedStyle(document.querySelector('.workspace-track')).transform==='none' && !document.querySelector('.entry-art')",
+                "A small scroll settles back to the welcome screen");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":52}");
+            await check("document.querySelector('.workspace-track').getAnimations().some(a=>a.effect.getKeyframes().at(-1).transform==='translateY(-100%)')",
+                "One small wheel detent starts a single uninterrupted landing animation");
+            const string settingsOpened = "document.querySelector('#welcome').hidden && !document.querySelector('#settingsShell').inert && document.activeElement.id==='OverviewTitle' && getComputedStyle(document.querySelector('.workspace-track')).transform==='none' && !document.querySelector('.entry-art')";
+            await check(settingsOpened, "Scrolling down opens the display menu and focuses its title");
+            await check("document.querySelector('#captionSection').textContent==='s.' && !document.querySelector('.wordmark-tail > [aria-hidden=true]')",
+                "The display menu header settles to Displays");
+            await check("document.querySelectorAll('.module-card').length===4 && !document.querySelector('#quickBrightness').disabled && !document.querySelector('#quickProtection').disabled",
+                "One action exposes the four primary destinations and both quick controls");
+            await check(@"(() => {
+                const page = document.querySelector('#Overview').getBoundingClientRect();
+                return [...document.querySelectorAll('.quick-controls input')].every(input => {
+                    const box = input.getBoundingClientRect();
+                    return box.top >= page.top && box.bottom <= page.bottom && box.right <= page.right;
+                });
+            })()", "Quick settings controls are initially visible without additional scrolling");
+            await core.ExecuteScriptAsync("window.captionX=document.querySelector('.wordmark-prefix').getBoundingClientRect().left;document.querySelector('[data-destination=Layout]').click()");
+            await check(@"(() => {
+                const layout = document.querySelector('#Layout');
+                const h = document.querySelector('#main').clientHeight;
+                return layout.getAnimations().some(a=>a.effect.getKeyframes()[0].transform === 'translateY(' + (h * 3) + 'px)') &&
+                    !document.querySelector('#Brightness').hidden && document.querySelector('#Brightness').inert &&
+                    !document.querySelector('#Protection').hidden && document.querySelector('#Protection').inert &&
+                    document.querySelector('#captionSection').getAnimations().length > 0 &&
+                    document.querySelector('.wordmark-prefix').getBoundingClientRect().left === window.captionX;
+            })()", "The Layout card scrolls past intermediate pages while only the header suffix animates");
+            await check("document.querySelectorAll('.page:not([hidden])').length===1 && document.activeElement.id==='LayoutTitle' && document.querySelector('#captionSection').textContent.trim()==='Layout.'",
+                "The card jump lands on Layout and restores a single active page");
+            await core.ExecuteScriptAsync("document.querySelector('#overviewSection').click()");
+            await check("document.querySelector('#Layout').hidden && document.querySelector('[data-destination=Layout]')===document.activeElement",
+                "Returning to the menu restores focus to the originating card");
+            await core.ExecuteScriptAsync("document.querySelector('[data-destination=Brightness]').click()");
+            await check("document.querySelector('#Overview').hidden && document.activeElement.id==='BrightnessTitle'",
+                "One more action opens individual brightness controls");
+            await core.ExecuteScriptAsync(@"const spacer = document.createElement('div');
+                spacer.id = 'scrollFixture'; spacer.style.height = '1500px'; document.querySelector('#Brightness').append(spacer)");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":2600}");
+            await check(@"(() => {
+                const page = document.querySelector('#Brightness');
+                return page.classList.contains('active') && page.scrollTop > 0 &&
+                    page.scrollHeight - page.clientHeight - page.scrollTop <= 1;
+            })()", "A wheel gesture reads the full current page before navigating");
+            await core.ExecuteScriptAsync(@"(() => {
+                const page = document.querySelector('#Brightness');
+                page.scrollTop = page.scrollHeight - page.clientHeight - 12;
+                const tick = () => page.dispatchEvent(new WheelEvent('wheel', { deltaY: 52, bubbles: true, cancelable: true }));
+                tick();
+                page.scrollTop = page.scrollHeight;
+                tick();
+            })()");
+            await check("document.querySelector('#Protection').getAnimations().some(a=>a.effect.getKeyframes()[0].transform==='translateY('+document.querySelector('#main').clientHeight+'px)')",
+                "Scrolling past the bottom brings the next section in from below");
+            await check("document.querySelector('#Brightness').hidden && document.activeElement.id==='ProtectionTitle' && document.querySelector('[aria-current=page]').dataset.page==='Protection'",
+                "Section navigation updates focus and the active sidebar item");
+            await core.ExecuteScriptAsync(@"(() => {
+                const emit = (page, delta) => document.querySelector(page).dispatchEvent(new WheelEvent('wheel', { deltaY: delta, bubbles: true, cancelable: true }));
+                const protection = document.querySelector('#Protection');
+                protection.scrollTop = protection.scrollHeight;
+                emit('#Protection', 52);
+                setTimeout(() => emit('#Layout', -52), 90);
+            })()");
+            await check("document.querySelector('#Protection.active') && document.querySelector('#Layout').hidden && document.activeElement.id==='ProtectionTitle'",
+                "Reversing the wheel midway returns to the current page without waiting");
+            await core.ExecuteScriptAsync("document.querySelector('#Protection').scrollTop=0");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":-90}");
+            await check("document.querySelector('#Protection').hidden && document.activeElement.id==='BrightnessTitle' && document.querySelector('#Brightness').scrollTop>0",
+                "Scrolling up at the top returns to the bottom of the previous section");
+            await core.ExecuteScriptAsync("document.querySelector('#scrollFixture').remove();document.querySelector('#Brightness').scrollTop=0");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":-90}");
+            await check(settingsOpened, "An upward gesture from brightness returns to the card menu");
+            await core.ExecuteScriptAsync("document.querySelector('#Overview').scrollTop=0");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", "{\"type\":\"mouseWheel\",\"x\":340,\"y\":240,\"deltaX\":0,\"deltaY\":-90}");
+            await check("!!document.querySelector('.entry-art') && getComputedStyle(document.querySelector('.welcome-art')).visibility==='hidden'",
+                "Returning to the landing reverses the monitor illustration transition");
+            await check("!document.querySelector('#welcome').hidden && document.querySelector('#settingsShell').inert && document.activeElement.id==='openDisplaySettings' && getComputedStyle(document.querySelector('.workspace-track')).transform==='none'",
+                "A new upward gesture at the top returns to the welcome screen and restores focus");
+            await core.ExecuteScriptAsync("document.querySelector('#openDisplaySettings').click()");
+            await check(settingsOpened,
+                "Re-entering settings restores the active category");
+
+            core.Reload();
+            await check("!!monitorShadeState && !document.querySelector('#welcome').hidden && document.querySelector('#settingsShell').inert", "A new page load starts at the welcome screen");
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]}");
+            await core.ExecuteScriptAsync(@"(() => {
+                document.querySelector('#openDisplaySettings').click();
+                window.openedImmediately = document.querySelector('#welcome').hidden;
+            })()");
+            await check("openedImmediately && " + settingsOpened, "The settings button opens immediately with reduced motion");
+            await core.ExecuteScriptAsync("document.querySelector('#quickBrightness').value=61;document.querySelector('#quickBrightness').dispatchEvent(new Event('input',{bubbles:true}))");
+            await check("monitorShadeState.monitors.every(m=>m.percent===61) && document.querySelector('#quickBrightnessValue').textContent==='61%'",
+                "Quick brightness applies one value to both preview monitors");
+            await core.ExecuteScriptAsync("document.querySelector('#quickProtection').click()");
+            await check("!monitorShadeState.fields.WatchEnabled && !document.querySelector('#WatchEnabled').checked",
+                "The quick protection switch shares the existing monitoring setting");
+            await core.ExecuteScriptAsync("document.querySelector('#quickProtection').click()");
+            await check("monitorShadeState.fields.WatchEnabled", "The overview can restore automatic monitoring directly");
+            await core.ExecuteScriptAsync("document.querySelector('#nextSection').click()");
+            await check("document.querySelector('#Overview').hidden && document.activeElement.id==='BrightnessTitle' && !document.querySelector('#Brightness').getAnimations().length",
+                "The next-section button respects reduced motion and moves focus");
+            await core.ExecuteScriptAsync("document.querySelector('#previousSection').click()");
+            await check(settingsOpened, "The previous-section button follows the same order");
+            await core.ExecuteScriptAsync("document.querySelector('#nextSection').click()");
+            await check("document.querySelector('#Brightness.active') && document.querySelector('#quickBrightness').value==='61'",
+                "The overview and brightness detail keep the same brightness value");
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[]}");
+        }
+
+        private static async Task VerifyRedesign(CoreWebView2 core, string path, Func<string, string, Task> check)
+        {
+            await core.ExecuteScriptAsync("document.activeElement.blur();document.querySelector('#settingsSidebar').dispatchEvent(new PointerEvent('pointerleave',{pointerType:'mouse'}));window.mainBeforeSidebar=document.querySelector('#main').getBoundingClientRect().x");
+            await check("!document.querySelector('#settingsSidebar').classList.contains('expanded') && [...document.querySelectorAll('.nav > span')].every(label=>getComputedStyle(label).visibility==='hidden')", "The navigation shows only icons by default");
+            await core.ExecuteScriptAsync("document.querySelector('#settingsSidebar').dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'}))");
+            await check("document.querySelector('#settingsSidebar').clientWidth>=200 && getComputedStyle(document.querySelector('[data-page=Protection] > span')).opacity==='1' && document.querySelector('#main').getBoundingClientRect().x===window.mainBeforeSidebar", "Hover expands the whole sidebar over the page without shifting content");
+            await core.ExecuteScriptAsync("document.querySelector('#settingsSidebar').dispatchEvent(new PointerEvent('pointerleave',{pointerType:'mouse'}))");
+            await check("document.querySelector('#settingsSidebar').clientWidth===63 && getComputedStyle(document.querySelector('.nav > span')).visibility==='hidden'", "Leaving the sidebar folds it back to the icon rail");
+            await core.ExecuteScriptAsync("document.querySelector('#openSearch').focus()");
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"key\":\"Tab\",\"code\":\"Tab\",\"windowsVirtualKeyCode\":9}");
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyUp\",\"key\":\"Tab\",\"code\":\"Tab\",\"windowsVirtualKeyCode\":9}");
-            await check("document.activeElement.classList.contains('nav') && document.querySelector('#openSearch').getAttribute('aria-expanded')==='true'", "Keyboard Tab skips collapsed search and reveals the focused navigation label");
-            await pointer("#openSearch", true);
-            await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').value='font';document.querySelector('#settingsSearch').dispatchEvent(new Event('input'))");
-            await pointer("#main", true);
-            await check("document.querySelector('#settingsSidebar').clientWidth===80 && document.querySelector('#settingsSearch').value==='' && !document.querySelector('#navigation').hidden", "An outside click clears search and restores the compact icon rail");
-            await core.ExecuteScriptAsync("document.querySelector('#Language').value='1';document.querySelector('#Language').dispatchEvent(new Event('change'))");
-            await pointer(".nav[data-page=General]", false);
-            await check("document.querySelector('#openSearch').getAttribute('aria-label')==='Search settings' && [...document.querySelectorAll('.nav>span')].every(e=>e.getBoundingClientRect().right<e.parentElement.getBoundingClientRect().right-20)", "English menu labels fit the expanded rail and the magnifier has a localized accessible name");
+            await check("document.activeElement.dataset.page==='Overview' && document.querySelector('#settingsSidebar').classList.contains('expanded') && getComputedStyle(document.querySelector('[data-page=Brightness] > span')).visibility==='visible'", "Keyboard Tab expands the sidebar and shows menu labels");
+            await core.ExecuteScriptAsync("document.activeElement.blur()");
+            await core.ExecuteScriptAsync("monitorShadeNavigate('Brightness')");
+            await check("!document.querySelector('#Brightness').hidden", "Brightness page returns from layout");
+            await core.ExecuteScriptAsync("document.querySelector('#editMaster').click()");
+            await check("document.querySelector('#brightnessDialog').open && document.activeElement.id==='masterNumber'", "Selecting the readout opens the number editor and focuses the input");
+            await Task.Delay(320);
+            using (var output = File.Create(path + ".brightness-editor.png")) await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+            await core.ExecuteScriptAsync("document.querySelector('#masterNumber').value='101';document.querySelector('#brightnessForm').requestSubmit()");
+            await check("document.querySelector('#brightnessDialog').open && document.querySelector('#brightnessError').textContent.length>0 && monitorShadeState.master.percent===70", "Invalid values keep the editor open and preserve brightness");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"key\":\"Escape\",\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyUp\",\"key\":\"Escape\",\"code\":\"Escape\",\"windowsVirtualKeyCode\":27}");
+            await check("!document.querySelector('#brightnessDialog').open && document.activeElement.id==='editMaster' && monitorShadeState.master.percent===70", "Escape cancels and returns focus to the percentage");
+            await core.ExecuteScriptAsync("document.querySelector('#editMaster').click();document.querySelector('#masterNumber').value='63';document.querySelector('#brightnessForm').requestSubmit()");
+            await check("!document.querySelector('#brightnessDialog').open && monitorShadeState.monitors.every(m=>m.percent===63)", "Submitting an exact brightness updates both demo monitors");
             await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]}");
-            await check("getComputedStyle(document.querySelector('#settingsSidebar')).transitionDuration.split(',').every(t=>parseFloat(t)===0)", "Reduced motion disables sidebar expansion animation");
+            await check("matchMedia('(prefers-reduced-motion: reduce)').matches && getComputedStyle(document.querySelector('.nav')).transitionDuration.split(',').every(t=>parseFloat(t)===0)", "Reduced motion turns off control animations");
+            foreach (var size in new[] { new[] { 320, 568 }, new[] { 393, 852 }, new[] { 852, 393 }, new[] { 1200, 700 }, new[] { 1500, 940 } })
+            {
+                string dimensions = size[0] + "x" + size[1];
+                await core.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+                    "{\"width\":" + size[0] + ",\"height\":" + size[1] + ",\"deviceScaleFactor\":1,\"mobile\":false}");
+                foreach (var page in new[] { "Overview", "Protection", "Layout", "Shortcuts", "General", "Help", "Brightness" })
+                {
+                    await core.ExecuteScriptAsync("monitorShadeNavigate('" + page + "')");
+                    await check("!document.querySelector('#" + page + "').hidden && document.querySelector('#" + page + "').scrollWidth<=document.querySelector('#" + page + "').clientWidth+1",
+                        page + " fits at " + dimensions);
+                }
+                await VerifyBrightnessAlignment(check);
+                if (size[0] <= 393)
+                {
+                    await core.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))");
+                    await check("document.activeElement.id==='settingsSearch' && document.querySelector('#settingsSidebar').classList.contains('search-open')", "Ctrl+F opens compact search at " + dimensions);
+                    await core.ExecuteScriptAsync("document.querySelector('#settingsSearch').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+                    await check("document.activeElement.id==='openSearch' && !document.querySelector('#settingsSidebar').classList.contains('search-open')", "Escape restores compact navigation at " + dimensions);
+                }
+            }
+            await core.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}");
             await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[]}");
-            await core.ExecuteScriptAsync("document.querySelector('#Language').value='0';document.querySelector('#Language').dispatchEvent(new Event('change'))");
-            await pointer("#main", true);
+        }
+        private static async Task VerifyHelpMotion(SettingsForm form, CoreWebView2 core, Func<string, string, Task> check)
+        {
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"no-preference\"}]}");
+            await core.ExecuteScriptAsync("monitorShadeNavigate('Help')");
+            await check("document.querySelector('#Help.active') && document.querySelectorAll('.page:not([hidden])').length===1", "Help motion review starts on the settled page");
+            await core.ExecuteScriptAsync(@"window.disclosureChecks = (async () => {
+                const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+                const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+                const size = element => element.getBoundingClientRect().height;
+                const test = async selector => {
+                    const detail = document.querySelector(selector), summary = detail.querySelector('summary');
+                    const sample = async duration => {
+                        const heights = [];
+                        const start = performance.now();
+                        do { await frame(); heights.push(size(detail)); }
+                        while (performance.now() - start < duration);
+                        return heights;
+                    };
+                    summary.scrollIntoView({ block: 'nearest' });
+                    await frame();
+                    const closed = size(detail);
+                    summary.click();
+                    const opening = await sample(260);
+                    const open = size(detail);
+                    summary.click();
+                    const closing = await sample(200);
+                    const final = size(detail);
+                    const between = height => height > closed + 1 && height < open - 1;
+                    return { closed, open, final,
+                        openingMidpoints: opening.filter(between).length, closingMidpoints: closing.filter(between).length,
+                        passed: opening.some(between) && closing.some(between) &&
+                            !detail.open && Math.abs(final - closed) < 1 };
+                };
+                const topic = await test('.help-topic');
+                const parent = document.querySelector('.help-topic:last-child');
+                parent.open = true; await wait(260);
+                const licenses = await test('.help-licenses');
+                parent.open = false; await wait(200);
+                const display = await test('.ddc-monitor');
+                const item = document.querySelector('.help-topic');
+                item.querySelector('summary').click(); await frame(); await frame();
+                item.querySelector('summary').click(); await wait(200);
+                return { topic, licenses, display, reversed: !item.open && Math.abs(size(item) - size(item.querySelector('summary'))) < 1 };
+            })().then(result => window.disclosureResult = result)");
+            await Task.Delay(1100);
+            await check("window.disclosureResult?.topic.passed", "Help topic height animates on both opening and closing");
+            await check("window.disclosureResult?.licenses.passed && window.disclosureResult?.display.passed", "Licenses and monitor diagnostics use the same disclosure motion");
+            await check("window.disclosureResult?.reversed", "Rapid reversal settles without leaving partially visible help content");
+
+            await core.ExecuteScriptAsync("window.helpMonitor=document.querySelectorAll('.ddc-monitor')[1];helpMonitor.open=true;helpMonitor.querySelector('summary').focus()");
+            form.PreviewDiscovery(1);
+            form.BrowserUi.Publish();
+            await check("helpMonitor.isConnected && helpMonitor.open && document.activeElement===helpMonitor.querySelector('summary') && !!document.querySelector('.ddc-monitor[data-monitor=new-monitor]')",
+                "Refreshing diagnostic rows preserves an existing expanded row and keyboard focus");
+            form.PreviewDiscovery(3);
+            form.BrowserUi.Publish();
+            await check("document.querySelectorAll('.ddc-monitor').length===2 && helpMonitor.isConnected", "Reconnecting displays keeps the matching diagnosis row");
+            await core.ExecuteScriptAsync("helpMonitor.open=false;document.querySelector('#Help').scrollTop=0;document.querySelector('#HelpTitle').tabIndex=-1;document.querySelector('#HelpTitle').focus()");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"key\":\"Tab\",\"code\":\"Tab\",\"windowsVirtualKeyCode\":9}");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyUp\",\"key\":\"Tab\",\"code\":\"Tab\",\"windowsVirtualKeyCode\":9}");
+            await check("document.activeElement===document.querySelector('.help-topic summary')", "Keyboard focus reaches the first native disclosure");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"key\":\" \",\"code\":\"Space\",\"text\":\" \",\"windowsVirtualKeyCode\":32}");
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyUp\",\"key\":\" \",\"code\":\"Space\",\"windowsVirtualKeyCode\":32}");
+            await check("document.querySelector('.help-topic').open && document.activeElement===document.querySelector('.help-topic summary')", "Space activates a disclosure and keeps its keyboard focus");
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]}");
+            await core.ExecuteScriptAsync("document.querySelector('.help-topic summary').click()");
+            await check(@"(() => {
+                const item = document.querySelector('.help-topic');
+                const height = element => element.getBoundingClientRect().height;
+                return !item.open && Math.abs(height(item) - height(item.querySelector('summary'))) < 1 &&
+                    getComputedStyle(item, '::details-content').transitionDuration.split(',').every(t => parseFloat(t) === 0);
+            })()", "Reduced motion immediately collapses help content");
+        }
+
+        private static async Task CaptureDesignReview(SettingsForm form, CoreWebView2 core, string path, Func<string, string, Task> check)
+        {
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[{\"name\":\"prefers-reduced-motion\",\"value\":\"reduce\"}]}");
+            await check("!document.querySelector('#brightnessDialog').open && getComputedStyle(document.querySelector('#brightnessDialog')).display==='none'",
+                "The brightness sheet fully closes before rendering other settings");
+            foreach (var view in new[] { new { Width = 1280, Height = 800, Light = true, Theme = "light" },
+                                         new { Width = 1280, Height = 800, Light = false, Theme = "dark" },
+                                         new { Width = 393, Height = 852, Light = true, Theme = "compact" } })
+            {
+                await core.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+                    "{\"width\":" + view.Width + ",\"height\":" + view.Height + ",\"deviceScaleFactor\":1,\"mobile\":false}");
+                form.WebCommand(new Dictionary<string, object> { { "action", "field" }, { "name", "UseBackdrop" }, { "value", false } });
+                form.WebCommand(new Dictionary<string, object> { { "action", "field" }, { "name", "AppearanceMode" }, { "value", view.Light ? 1 : 2 } });
+                form.BrowserUi.Publish();
+                string baseColor = view.Light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)";
+                await check("getComputedStyle(document.body).backgroundColor==='" + baseColor + "'",
+                    "Pure " + (view.Light ? "white" : "black") + " background in " + view.Theme + " review");
+                foreach (var page in new[] { "Overview", "Brightness", "Protection", "Layout", "Shortcuts", "General", "Help" })
+                {
+                    await core.ExecuteScriptAsync("monitorShadeNavigate('" + page + "').then(()=>{document.getElementById('" + page + "').scrollTop=0;document.activeElement.blur()})");
+                    await check("document.querySelector('.page.active').id==='" + page + "' && document.querySelector('.page.active').scrollWidth<=document.querySelector('.page.active').clientWidth+1 && getComputedStyle(document.querySelector('#brightnessDialog')).display==='none'",
+                        page + " renders in " + view.Theme + " review");
+                    using (var output = File.Create(path + ".design-" + view.Theme + "-" + page.ToLowerInvariant() + ".png"))
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+                }
+                await core.ExecuteScriptAsync("monitorShadeNavigate('Brightness').then(()=>document.querySelector('#editMaster').click())");
+                await check("document.querySelector('#brightnessDialog').open && document.activeElement.id==='masterNumber' && getComputedStyle(document.querySelector('#brightnessDialog')).opacity==='1'",
+                    "Brightness sheet is visible and focused in " + view.Theme + " review");
+                using (var output = File.Create(path + ".design-" + view.Theme + "-brightness-sheet.png"))
+                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+                await core.ExecuteScriptAsync("document.querySelector('#closeBrightness').click()");
+                await check("getComputedStyle(document.querySelector('#brightnessDialog')).display==='none'",
+                    "Closing the sheet clears its overlay in " + view.Theme + " review");
+            }
+            form.PreviewDiscovery(5);
+            form.BrowserUi.Publish();
+            await check(@"(() => {
+                const model = document.querySelector('.monitor-model');
+                const controls = model.closest('.monitor-card').querySelector('.monitor-linked');
+                return model.textContent.includes('UNBROKENIDENTIFIER') &&
+                    model.scrollWidth <= model.clientWidth + 1 &&
+                    model.getBoundingClientRect().right <= controls.getBoundingClientRect().left;
+            })()", "A long Korean and English monitor name wraps without displacing controls");
+            using (var output = File.Create(path + ".design-compact-long-model.png"))
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+            await core.ExecuteScriptAsync("document.querySelector('.monitor-card input[type=range]').focus()");
+            form.PreviewDiscovery(4);
+            form.BrowserUi.Publish();
+            await check("document.querySelector('.monitor-cards .empty').textContent.includes('없습니다') && document.querySelector('#ddcDetails').textContent.includes('연결된 모니터가 없습니다') && document.querySelector('#masterRange').disabled && document.querySelector('#editMaster .unit').hidden && document.activeElement.id==='BrightnessTitle'",
+                "Disconnecting every monitor shows the empty state, disables brightness and restores keyboard focus");
+            using (var output = File.Create(path + ".design-compact-disconnected.png"))
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, output);
+            form.PreviewDiscovery(3);
+            await core.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}");
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", "{\"features\":[]}");
+        }
+
+        private static Task VerifyBrightnessAlignment(Func<string, string, Task> check)
+        {
+            return check(@"(() => {
+                const q = (selector, root = document) => root.querySelector(selector);
+                const rect = (selector, root) => q(selector, root).getBoundingClientRect();
+                const near = (a, b) => Math.abs(a - b) < 1;
+                const inset = (panel, leftItem, rightItem) => {
+                    const bounds = panel.getBoundingClientRect();
+                    return [rect(leftItem, panel).left - bounds.left, bounds.right - rect(rightItem, panel).right];
+                };
+                const sync = inset(q('.sync-row'), 'label', '#BrightnessSync');
+                const master = inset(q('.master-card'), '.master-heading', '.stepper');
+                const aligned = [...sync, ...master].every(edge => edge >= 15.5 && near(edge, master[0]));
+                const cards = [...document.querySelectorAll('.monitor-card')].every(card =>
+                    ['.monitor-name', '.monitor-model', '.ddc-label'].every(sel =>
+                        near(rect(sel, card).left, rect('input[type=range]', card).left)) &&
+                    ['.monitor-percent', '.monitor-linked input'].every(sel =>
+                        near(rect(sel, card).right, rect('input[type=range]', card).right)));
+                const slider = rect('#masterRange');
+                const stepper = rect('.stepper');
+                window.brightnessAlignment = { sync, master, aligned, cards, slider, stepper };
+                return aligned && cards && near(slider.top, stepper.top) &&
+                    near(slider.height, stepper.height) && slider.width > 40;
+            })()", "Brightness panels share insets and align their labels, values and controls");
         }
     }
 }

@@ -9,7 +9,9 @@
 
 <a href="https://github.com/iismn/PR-MonitorShade/releases/download/v1.18.17/MonitorShade.exe"><img src="docs/images/download-windows.svg" alt="Download MonitorShade 1.18.17 for Windows" width="260" height="56"></a>
 
-**1.18.17 · Windows 10 / 11 · x64**
+**Download 1.18.17 · Windows 10 / 11 · x64**
+
+**Source 1.20.4 · Display Manager.**
 
 [Release notes](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.17) · [User guide](docs/user-guide.md) · [Issues](https://github.com/iismn/PR-MonitorShade/issues)
 
@@ -25,7 +27,7 @@
 
 <sub>Recorded in the app with demo monitors.</sub>
 
-The cards resize with the window. A laptop or monitor illustration follows the display type, orientation and brightness. New displays appear automatically. Each display shows whether DDC/CI brightness control is available.
+The cards resize with the window. In the current source build, line artwork distinguishes laptop panels, portrait displays, and landscape monitors. New displays appear automatically and show their DDC/CI status.
 
 MonitorShade restores the last brightness you set when it starts. Linked monitors share a level. Other monitors keep their own. Temporary idle dimming does not change the saved level. You can also use your keyboard’s display brightness keys.
 

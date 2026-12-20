@@ -85,32 +85,38 @@ namespace MonitorShade
                     var fixtureColor = ScreenPixel(fixture);
                     if (fixtureColor.R < 240 || fixtureColor.B > 15 || fixtureColor.G > 15) throw new InvalidOperationException("The background fixture is not visible: " + fixtureColor);
                     report.Add("PASS: Color fixture is visible on the interactive desktop");
-                    form = new SettingsForm(true, false) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 140, Top = 140 };
-                    fixture.Topmost = false;
+                    form = new SettingsForm(true, false) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 140, Top = 140, Topmost = true };
                     form.Show(); ShowWindow(form.Handle, 5); form.Activate();
                     SetWindowPos(new System.Windows.Interop.WindowInteropHelper(fixture).Handle, form.Handle, 0, 0, 0, 0, 0x13);
                     for (int i = 0; i < 150 && !form.BrowserUi.Ready && form.BrowserUi.Error == null; i++) await Task.Delay(100);
                     if (!form.BrowserUi.Ready) throw new InvalidOperationException(form.BrowserUi.Error ?? "Renderer timeout");
-                    form.WebCommand(new Dictionary<string, object> { { "action", "field" }, { "name", "AppearanceMode" }, { "value", 3 } });
+                    await form.BrowserUi.Core.ExecuteScriptAsync("monitorShadeNavigate('Brightness')");
+                    form.WebCommand(new Dictionary<string, object> { { "action", "field" }, { "name", "AppearanceMode" }, { "value", 2 } });
                     await Task.Delay(2500);
                     CheckResizeEdges(form, report, true);
                     // Window-only WGC / browser captures omit the DWM backdrop. Sample
                     // the final desktop pixels inside our unobscured test window.
-                    var red = ScreenPixel(form);
                     var fixtureRed = ScreenPixel(fixture, .01, .01);
+                    var red = ScreenPixel(form, .65, .36);
+                    var redFooter = ScreenPixel(form);
+                    var redTitle = ScreenPixel(form, .65, 30 / form.ActualHeight);
                     fixture.Background = Brushes.Blue;
                     await Task.Delay(1000);
-                    var blue = ScreenPixel(form);
                     var fixtureBlue = ScreenPixel(fixture, .01, .01);
+                    var blue = ScreenPixel(form, .65, .36);
+                    var blueFooter = ScreenPixel(form);
+                    var blueTitle = ScreenPixel(form, .65, 30 / form.ActualHeight);
                     int actualBackdrop; DwmGetWindowAttribute(form.Handle, 38, out actualBackdrop, 4);
                     report.Add("INFO: Screen background red=" + red + ", blue=" + blue + ", active=" + form.IsActive + ", backdrop=" + actualBackdrop);
+                    report.Add("INFO: Title=" + redTitle + "/" + blueTitle + ", lower body=" + redFooter + "/" + blueFooter);
+                    report.Add("INFO: CSS " + await form.BrowserUi.Core.ExecuteScriptAsync("JSON.stringify({glass:monitorShadeState.glass,body:getComputedStyle(document.body).backgroundColor,shell:getComputedStyle(document.querySelector('.app-shell')).backgroundColor,card:getComputedStyle(document.querySelector('.master-card')).backgroundColor})"));
                     report.Add("INFO: Fixture=" + fixtureRed + "/" + fixtureBlue + ", desktop=" + DesktopAccess.Available());
                     if (fixtureRed.R < 240 || fixtureBlue.B < 240 || !DesktopAccess.Available()) throw new InvalidOperationException("The color fixture or interactive desktop was obscured during the test.");
-                    if (red.R <= blue.R + 2 || blue.B <= red.B + 2) throw new InvalidOperationException("Native Acrylic did not transmit the changing background.");
-                    report.Add("PASS: Chromium transparent surface transmits native DWM Acrylic background changes");
+                    if (red.R <= blue.R + 2 || blue.B <= red.B + 2) throw new InvalidOperationException("The main content did not transmit the changing Acrylic background.");
+                    report.Add("PASS: Main content transmits native DWM Acrylic background changes");
                     form.Left += 90; form.Top += 20; await Task.Delay(500);
                     fixture.Background = Brushes.Red; await Task.Delay(500);
-                    var moved = ScreenPixel(form);
+                    var moved = ScreenPixel(form, .65, .36);
                     if (moved.R <= blue.R + 2) throw new InvalidOperationException("Background stopped updating after movement");
                     report.Add("PASS: Native background remains live after moving the settings window");
                     var field = typeof(SettingsForm).GetField("backdrop", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -118,9 +124,16 @@ namespace MonitorShade
                     report.Add("PASS: No Magnifier capture helper or legacy compositor is constructed");
                     fixture.Background = new SolidColorBrush(Color.FromRgb(37, 59, 72)); await Task.Delay(600);
                     SaveScreen(form, path + ".png");
+                    await form.BrowserUi.Core.ExecuteScriptAsync("monitorShadeNavigate('Shortcuts')");
+                    await Task.Delay(350);
+                    await form.BrowserUi.Core.ExecuteScriptAsync("document.querySelector('#Shortcuts').scrollTop = 80");
+                    string beforeHide = await form.BrowserUi.Core.ExecuteScriptAsync("document.querySelector('#Shortcuts').scrollTop");
                     form.Hide(); await Task.Delay(400); form.Show(); form.Activate(); await Task.Delay(500);
-                    if (await form.BrowserUi.Core.ExecuteScriptAsync("Boolean(window.monitorShadeState && !window.monitorShadeError)") != "true") throw new InvalidOperationException("Renderer failed to resume");
-                    report.Add("PASS: Chromium resumes correctly after hiding and reopening");
+                    if (await form.BrowserUi.Core.ExecuteScriptAsync("Boolean(window.monitorShadeState && !window.monitorShadeError && document.querySelector('#Shortcuts.active') && !document.querySelector('#settingsShell').inert)") != "true")
+                        throw new InvalidOperationException("Renderer did not restore the active section.");
+                    if (beforeHide != await form.BrowserUi.Core.ExecuteScriptAsync("document.querySelector('#Shortcuts').scrollTop"))
+                        throw new InvalidOperationException("Settings scroll position changed on tray resume.");
+                    report.Add("PASS: Chromium resumes the same section and scroll position after hiding and reopening");
                     CheckResizeEdges(form, report, true);
                     form.WindowState = WindowState.Maximized; await Task.Delay(350);
                     if (form.BrowserUi.Core == null) throw new InvalidOperationException("Renderer lost after maximizing");

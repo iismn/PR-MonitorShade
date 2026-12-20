@@ -10,26 +10,69 @@ namespace MonitorShade
     public sealed class AppearancePreferences
     {
         public bool Blur = true;
-        public string Theme = "Auto";
-        public string KoreanFont = "Pretendard";
+        public string Theme = "System";
+        public string KoreanFont = "SUIT";
         public string Language = "KO";
         public int TypographyVersion;
         public void Normalize()
         {
             if (Language != "EN") Language = "KO";
-            if (!new[] { "Auto", "Morning", "Day", "Evening", "Night" }.Contains(Theme)) Theme = "Auto";
-            // Restore the requested 1.15.1 face when adopting the Chromium renderer.
-            if (TypographyVersion < 3) { KoreanFont = "Pretendard"; TypographyVersion = 3; }
-            if (KoreanFont != "MalgunGothic" && KoreanFont != "Pretendard") KoreanFont = "Pretendard";
+            if (!new[] { "System", "Auto", "Morning", "Day", "Evening", "Night" }.Contains(Theme)) Theme = "System";
+            // Migrate the former default once. Preserve the explicit Windows font.
+            if (TypographyVersion < 4) {
+                if (KoreanFont != "MalgunGothic") KoreanFont = "SUIT";
+                TypographyVersion = 4;
+            }
+            if (KoreanFont != "MalgunGothic" && KoreanFont != "Pretendard") KoreanFont = "SUIT";
         }
         internal double Hour(DateTime now)
         { return Theme == "Morning" ? 9 : Theme == "Day" ? 14 : Theme == "Evening" ? 20 : Theme == "Night" ? 0 : now.TimeOfDay.TotalHours; }
+        internal static bool SystemLight()
+        {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                return key == null || !object.Equals(key.GetValue("AppsUseLightTheme"), 0);
+        }
+    }
+
+    internal sealed class NativePalette
+    {
+        internal System.Drawing.Color Background, Text, Muted, Line, Hover, Focus, SelectedText;
+        internal static NativePalette Resolve(bool light)
+        {
+            var palette = DayPalette.Monochrome(light);
+            if (W.SystemParameters.HighContrast)
+                return new NativePalette {
+                    Background = System.Drawing.SystemColors.Window, Text = System.Drawing.SystemColors.WindowText,
+                    Muted = System.Drawing.SystemColors.WindowText, Line = System.Drawing.SystemColors.WindowText,
+                    Hover = System.Drawing.SystemColors.Highlight, Focus = System.Drawing.SystemColors.Highlight,
+                    SelectedText = System.Drawing.SystemColors.HighlightText
+                };
+            return new NativePalette {
+                Background = Drawing(palette.Background), Text = Drawing(palette.Text), Muted = Drawing(palette.Muted),
+                Line = Drawing(palette.Line), Hover = Drawing(palette.Raised), Focus = Drawing(palette.Muted),
+                SelectedText = Drawing(palette.Text)
+            };
+        }
+        private static System.Drawing.Color Drawing(M.Color value)
+        { return System.Drawing.Color.FromArgb(value.R, value.G, value.B); }
     }
 
     internal sealed class DayPalette
     {
         internal M.Color Background, Panel, Raised, Line, Soft, Accent, Ink, Text, Muted, Aura;
         internal bool Light;
+        internal static DayPalette Monochrome(bool light)
+        {
+            var background = light ? M.Colors.White : M.Colors.Black;
+            var text = Hex(light ? "111111" : "fafafa");
+            var line = Hex(light ? "dedede" : "2b2b2b");
+            var raised = Hex(light ? "f3f3f3" : "161616");
+            return new DayPalette {
+                Light = light, Background = background, Panel = background, Raised = raised,
+                Line = line, Soft = raised, Text = text, Accent = text, Ink = background,
+                Muted = Hex(light ? "666666" : "a2a2a2"), Aura = M.Colors.Transparent
+            };
+        }
         private static readonly double[] Hours = { 0, 5, 9, 14, 17, 20, 24 };
         private static readonly string[][] Colors = {
             new[] { "18212f","232e3f","2a384a","405168","354962","a5c5ec","bac6d7","24384e" },
@@ -89,9 +132,30 @@ namespace MonitorShade
     internal static class DesktopBackdrop
     {
         [StructLayout(LayoutKind.Sequential)] private struct Margins { internal int Left, Right, Top, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] private struct AccentPolicy { internal int State, Flags; internal uint Tint; internal int Animation; }
+        [StructLayout(LayoutKind.Sequential)] private struct CompositionAttribute { internal int Attribute; internal IntPtr Data; internal UIntPtr Size; }
+        [DllImport("user32.dll")] private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref CompositionAttribute data);
         [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
         [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
         [DllImport("dwmapi.dll")] private static extern int DwmIsCompositionEnabled(out bool enabled);
+        private static bool SetAcrylicAccent(IntPtr hwnd, bool enabled, bool dark)
+        {
+            var policy = new AccentPolicy {
+                State = enabled ? 4 : 0,
+                Flags = enabled ? 2 : 0,
+                Tint = enabled ? (dark ? 0x80202020u : 0xA8FFFFFFu) : 0
+            };
+            int size = Marshal.SizeOf(typeof(AccentPolicy));
+            IntPtr pointer = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.StructureToPtr(policy, pointer, false);
+                var data = new CompositionAttribute { Attribute = 19, Data = pointer, Size = new UIntPtr((uint)size) };
+                return SetWindowCompositionAttribute(hwnd, ref data);
+            }
+            catch (EntryPointNotFoundException) { return false; }
+            finally { Marshal.FreeHGlobal(pointer); }
+        }
         internal static bool Supported { get { return Environment.OSVersion.Version.Build >= 22621; } }
         internal static bool TransparencyEnabled
         {
@@ -107,12 +171,27 @@ namespace MonitorShade
                 catch { return false; }
             }
         }
-        internal static bool Apply(IntPtr hwnd, bool requested, bool dark)
+        internal static bool Apply(IntPtr hwnd, bool requested, bool dark, bool preferAccent = true)
         {
             if (hwnd == IntPtr.Zero) return false;
             int darkValue = dark ? 1 : 0, rounded = 2;
             if (Environment.OSVersion.Version.Build >= 22000) { DwmSetWindowAttribute(hwnd, 20, ref darkValue, 4); DwmSetWindowAttribute(hwnd, 33, ref rounded, 4); }
             bool enabled = requested && TransparencyEnabled;
+            if (Supported)
+            {
+                // Windows 11 can accept a system backdrop on a WPF window while
+                // rendering its solid tint. A per-window Acrylic accent keeps
+                // the underlying composition live without sampling the desktop.
+                int none = 1;
+                DwmSetWindowAttribute(hwnd, 38, ref none, 4);
+                bool useAccent = enabled && preferAccent;
+                if (SetAcrylicAccent(hwnd, useAccent, dark) && useAccent)
+                {
+                    var frame = new Margins();
+                    DwmExtendFrameIntoClientArea(hwnd, ref frame);
+                    return true;
+                }
+            }
             int backdrop = enabled ? 3 : 1;
             if (Supported && DwmSetWindowAttribute(hwnd, 38, ref backdrop, 4) != 0) enabled = false;
             Margins margins = new Margins { Left = enabled ? -1 : 0, Right = enabled ? -1 : 0, Top = enabled ? -1 : 0, Bottom = enabled ? -1 : 0 };

@@ -1,42 +1,108 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MonitorShade</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="brightness.css"><script src="devices.js" defer></script><script src="app.js" defer></script></head>
-<body>
-<div class="ambient" aria-hidden="true"></div>
-<header id="caption"><span>MonitorShade</span><div class="caption-actions"><button data-caption="minimize" aria-label="최소화"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button><button data-caption="maximize" aria-label="최대화"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx=".5"/></svg></button><button data-caption="close" class="close" aria-label="닫기"><svg viewBox="0 0 16 16"><path d="m3.5 3.5 9 9m0-9-9 9"/></svg></button></div></header>
-<div class="app-shell"><aside id="settingsSidebar"><div class="brand"><i data-icon="monitor" aria-hidden="true"></i><div class="brand-copy">MonitorShade<span class="edition">DISPLAY CONTROL</span></div></div>
-<div class="sidebar-search"><button id="openSearch" aria-label="설정 검색" aria-expanded="false" aria-controls="settingsSearch navigation"><i data-icon="search"></i></button><input id="settingsSearch" type="search" placeholder="설정 검색" aria-label="설정 검색" aria-controls="searchResults" autocomplete="off" spellcheck="false" inert><button id="clearSearch" aria-label="검색 지우기" hidden>×</button></div>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Display Manager.</title><link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head>
+<body data-budget-ui>
+<header id="caption"><div class="wordmark"><span class="wordmark-prefix">Display</span><span class="wordmark-tail"><span id="captionSection">&nbsp;Manager.</span></span></div><div class="caption-actions"><button data-caption="minimize" aria-label="최소화"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button><button data-caption="maximize" aria-label="최대화"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx=".5"/></svg></button><button data-caption="close" class="close" aria-label="닫기"><svg viewBox="0 0 16 16"><path d="m3.5 3.5 9 9m0-9-9 9"/></svg></button></div></header>
+<div class="workspace" data-view="welcome">
+<div class="workspace-track">
+<section id="welcome" class="welcome" aria-labelledby="welcomeTitle">
+  <div class="welcome-grid">
+    <div class="welcome-content">
+      <h1 id="welcomeTitle">Display Manager.</h1>
+      <button type="button" id="openDisplaySettings" aria-controls="settingsShell">
+        <i data-icon="monitor"></i><span>디스플레이 설정</span><i data-icon="arrowRight"></i>
+      </button>
+    </div>
+    <div class="welcome-art" data-contour="monitor" aria-hidden="true"></div>
+  </div>
+</section>
+<div id="settingsShell" class="app-shell" inert><aside id="settingsSidebar">
+<div class="sidebar-search-slot"><div class="sidebar-search"><button id="openSearch" aria-label="설정 검색" aria-expanded="false" aria-controls="settingsSearch navigation"><i data-icon="search"></i></button><input id="settingsSearch" type="search" placeholder="설정 검색" aria-label="설정 검색" aria-controls="searchResults" autocomplete="off" spellcheck="false"><button id="clearSearch" aria-label="검색 지우기" hidden>×</button></div></div>
 <div id="searchResults" hidden aria-label="설정 검색 결과"></div><span id="searchAnnouncement" class="sr-only" role="status"></span>
 <nav id="navigation" aria-label="설정">
-<button class="nav active" data-page="Brightness" aria-current="page"><i data-icon="sun"></i><span>밝기</span></button>
-<button class="nav" data-page="Protection"><i data-icon="monitor"></i><span>화면 보호</span></button>
-<button class="nav" data-page="Layout"><i data-icon="layout"></i><span>창 배치</span></button>
-<button class="nav" data-page="Shortcuts"><i data-icon="keyboard"></i><span>단축키</span></button>
-<button class="nav" data-page="General"><i data-icon="settings"></i><span>일반</span></button>
-<button class="nav help-nav" data-page="Help"><i data-icon="help"></i><span>도움말</span></button>
-</nav><div class="side-footer"><span id="version">1.18.17</span><button data-button="Exit" aria-label="종료"><i data-icon="exit" aria-hidden="true"></i><span class="exit-label">종료</span></button></div></aside>
-<main id="main">
-<section id="Brightness" class="page active" aria-labelledby="BrightnessTitle">
-<div class="page-heading"><h1 id="BrightnessTitle">밝기</h1><div class="heading-tools"><span id="themeTime"></span><button class="icon-button" data-button="RefreshBrightness" aria-label="밝기 새로고침"><i data-icon="refresh"></i></button></div></div>
+<button class="nav active" data-page="Overview" aria-controls="Overview" aria-current="page"><i data-icon="overview"></i><span>디스플레이</span></button>
+<button class="nav" data-page="Brightness" aria-controls="Brightness"><i data-icon="sun"></i><span>밝기</span></button>
+<button class="nav" data-page="Protection" aria-controls="Protection"><i data-icon="monitor"></i><span>화면 보호</span></button>
+<button class="nav" data-page="Layout" aria-controls="Layout"><i data-icon="layout"></i><span>창 배치</span></button>
+<button class="nav" data-page="Shortcuts" aria-controls="Shortcuts"><i data-icon="keyboard"></i><span>단축키</span></button>
+<button class="nav" data-page="General" aria-controls="General"><i data-icon="settings"></i><span>일반</span></button>
+<button class="nav help-nav" data-page="Help" aria-controls="Help"><i data-icon="help"></i><span>도움말</span></button>
+</nav><div class="side-footer"><button data-button="Exit" aria-label="종료"><i data-icon="exit" aria-hidden="true"></i><span class="exit-label">종료</span></button></div></aside>
+<div class="settings-content"><main id="main">
+<section id="Overview" class="page active" aria-labelledby="OverviewTitle">
+  <div class="overview-content">
+    <div class="overview-title">
+      <div><h1 id="OverviewTitle">디스플레이</h1><p id="overviewCount" class="sub-label" aria-live="polite"></p></div>
+      <button class="icon-button" data-button="RefreshBrightness" aria-label="밝기 새로고침"><i data-icon="refresh"></i></button>
+    </div>
+    <div class="quick-controls">
+      <div class="quick-brightness">
+        <label for="quickBrightness">전체 밝기</label><output id="quickBrightnessValue">—</output>
+        <input id="quickBrightness" type="range" min="0" max="100" value="0" disabled>
+      </div>
+      <div class="quick-protection">
+        <label for="quickProtection">자동 감시<span id="quickProtectionStatus" class="sub-label"></span></label>
+        <input id="quickProtection" class="switch" type="checkbox" disabled>
+      </div>
+    </div>
+    <nav class="module-grid" aria-label="디스플레이 설정">
+      <button class="module-card" data-destination="Brightness" aria-controls="Brightness">
+        <span class="module-number" aria-hidden="true">01</span><span class="module-art" data-contour="monitor" aria-hidden="true"></span>
+        <span class="module-caption"><span>밝기</span><i data-icon="diagonal"></i></span>
+      </button>
+      <button class="module-card" data-destination="Protection" aria-controls="Protection">
+        <span class="module-number" aria-hidden="true">02</span><span class="module-art" data-contour="shield" aria-hidden="true"></span>
+        <span class="module-caption"><span>화면 보호</span><i data-icon="diagonal"></i></span>
+      </button>
+      <button class="module-card" data-destination="Layout" aria-controls="Layout">
+        <span class="module-number" aria-hidden="true">03</span><span class="module-art" data-contour="layout" aria-hidden="true"></span>
+        <span class="module-caption"><span>창 배치</span><i data-icon="diagonal"></i></span>
+      </button>
+      <button class="module-card" data-destination="Shortcuts" aria-controls="Shortcuts">
+        <span class="module-number" aria-hidden="true">04</span><span class="module-art" data-contour="keys" aria-hidden="true"></span>
+        <span class="module-caption"><span>단축키</span><i data-icon="diagonal"></i></span>
+      </button>
+    </nav>
+    <div class="overview-links">
+      <button data-destination="General" aria-controls="General"><i data-icon="settings"></i><span>일반</span></button>
+      <button data-destination="Help" aria-controls="Help"><i data-icon="help"></i><span>도움말</span></button>
+    </div>
+  </div>
+</section>
+<section id="Brightness" class="page" hidden aria-labelledby="BrightnessTitle">
+<div class="page-heading"><h1 id="BrightnessTitle">밝기</h1><button class="icon-button" data-button="RefreshBrightness" aria-label="밝기 새로고침"><i data-icon="refresh"></i></button></div>
 <p data-message="BrightnessStatus" class="message" role="status"></p>
-<div class="card setting-row sync-row"><label for="BrightnessSync"><i data-icon="link"></i>밝기 동기화</label><input id="BrightnessSync" data-field type="checkbox" class="switch" aria-label="선택한 모니터 밝기 동기화"></div>
-<div class="brightness-console"><article class="card master-card ambient-master"><div class="master-heading"><span class="eyebrow">LINKED DISPLAYS</span><h2>함께 조절</h2></div>
-<div class="ambient-readout"><i data-icon="sun" aria-hidden="true"></i><svg id="dotBrightness" class="dot-number" viewBox="0 0 110 42" aria-hidden="true"></svg><span id="masterPercent" class="sr-only">—</span><span class="master-caption">전체 밝기</span></div>
-<div class="range-wrap"><input type="range" id="masterRange" min="0" max="100" step="1" value="0" aria-label="전체 밝기"><div class="range-labels"><span>0%</span><span>100%</span></div></div>
-<div class="stepper"><button data-button="MasterMinus" aria-label="전체 밝기 낮추기">−</button><input id="masterNumber" type="number" min="0" max="100" step="1" aria-label="전체 밝기 직접 입력"><button data-button="MasterPlus" aria-label="전체 밝기 높이기">+</button></div></article>
-<div id="monitorCards" class="monitor-cards"><article class="card empty">모니터를 불러오는 중…</article></div></div></section>
+<div class="brightness-group">
+<div class="setting-row sync-row"><label for="BrightnessSync"><i data-icon="link"></i>밝기 동기화</label><input id="BrightnessSync" data-field type="checkbox" class="switch" aria-label="선택한 모니터 밝기 동기화"></div>
+<article class="master-card" aria-labelledby="masterTitle">
+    <div class="monitor-contours" data-contour="monitor" aria-hidden="true"></div>
+    <div class="master-heading"><h2 id="masterTitle">전체 밝기</h2><i data-icon="sun"></i></div>
+    <button id="editMaster" aria-label="전체 밝기 직접 입력" aria-haspopup="dialog" disabled><span id="masterPercent">—</span><span class="unit" hidden>%</span><i data-icon="edit"></i></button>
+    <div class="master-controls">
+      <div class="range-wrap"><input type="range" id="masterRange" min="0" max="100" step="1" value="0" aria-label="전체 밝기" disabled><div class="range-labels"><span>0%</span><span>100%</span></div></div>
+      <div class="stepper"><button data-button="MasterMinus" aria-label="전체 밝기 낮추기">−</button><button data-button="MasterPlus" aria-label="전체 밝기 높이기">+</button></div>
+    </div>
+</article>
+</div>
+<div class="section-heading"><h2>모니터별 밝기</h2><output id="brightnessCount" aria-live="off"></output></div>
+<div id="monitorCards" class="monitor-cards"><article class="card empty" role="status">모니터를 불러오는 중…</article></div></section>
 
 <section id="Protection" class="page" hidden aria-labelledby="ProtectionTitle"><div class="page-heading"><h1 id="ProtectionTitle">화면 보호</h1><button class="icon-button" data-button="Refresh" aria-label="모니터 새로고침"><i data-icon="refresh"></i></button></div>
-<div class="card setting-row"><label for="WatchEnabled">자동 감시<span data-message="Status" role="status" class="sub-label"></span></label><input id="WatchEnabled" data-field type="checkbox" class="switch" aria-label="자동 감시"></div>
-<div class="card display-map" id="displayMap" aria-label="연결된 모니터 배치"></div>
-<div class="card setting-row"><span>대상 모니터</span><div id="displayChoices" class="choices"></div></div>
-<div class="card setting-row"><label for="Amount">대기 시간</label><div class="inline"><input id="Amount" data-field type="number" min="1" max="86400" aria-label="대기 시간 값"><div class="segmented"><label><input type="radio" name="unit" id="Seconds" data-field>초</label><label><input type="radio" name="unit" id="Minutes" data-field>분</label></div></div></div>
+<div class="card control-group">
+<div class="setting-row"><label for="WatchEnabled">자동 감시<span data-message="Status" role="status" class="sub-label"></span></label><input id="WatchEnabled" data-field type="checkbox" class="switch" aria-label="자동 감시"></div>
+<div class="setting-row"><label for="Amount">대기 시간</label><div class="inline"><input id="Amount" data-field type="number" min="1" max="86400" aria-label="대기 시간 값"><div class="segmented"><label><input type="radio" name="unit" id="Seconds" data-field>초</label><label><input type="radio" name="unit" id="Minutes" data-field>분</label></div></div></div>
 <p data-message="Validation" class="message"></p>
-<div class="card setting-row"><label for="IgnoreWallpaper">배경화면 움직임 무시</label><input id="IgnoreWallpaper" data-field type="checkbox" class="switch"></div>
-<div class="card idle-settings">
+<div class="setting-row"><label for="IgnoreWallpaper">배경화면 움직임 무시</label><input id="IgnoreWallpaper" data-field type="checkbox" class="switch"></div>
+</div>
+<div class="card control-group monitor-targets" aria-labelledby="displayTargetsTitle">
+<div class="section-heading"><h2 id="displayTargetsTitle">대상 모니터</h2><output id="selectionCount" aria-live="off"></output></div>
+<div class="display-map" id="displayMap" aria-label="연결된 모니터 배치"></div>
+<div id="displayChoices" class="choices"></div>
+</div>
+<div class="card control-group idle-settings">
 <div class="setting-row flat"><label for="IdleDimEnabled">입력이 없으면 밝기 낮추기</label><input id="IdleDimEnabled" data-field type="checkbox" class="switch"></div>
 <div class="setting-row flat"><label for="IdleDimPercent"><span>유휴 밝기</span><span class="sub-label">0%는 검은 화면</span></label><div class="inline"><input id="IdleDimPercent" data-field type="number" min="0" max="100" step="1" aria-label="유휴 밝기"><span>%</span></div></div>
 <div class="setting-row flat"><label for="IdleDimSeconds">밝기 감소 대기 시간</label><div class="inline"><input id="IdleDimSeconds" data-field type="number" min="1" max="86400" aria-label="밝기 감소 대기 시간"><span>초</span></div></div><p data-message="IdleDimStatus" class="message" role="status"></p></div>
-<div class="card"><div class="setting-row flat"><label for="ManualEnabled">강제 검은 화면 단축키</label><input id="ManualEnabled" data-field type="checkbox" class="switch"></div><div class="setting-row flat"><label for="ManualFirst"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F9</kbd></label><select id="ManualFirst" data-field></select></div><div class="setting-row flat"><label for="ManualSecond"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F10</kbd></label><select id="ManualSecond" data-field></select></div><div class="right"><button data-button="ApplyManual">적용</button></div><p data-message="ManualStatus" class="message"></p></div>
+<div class="card control-group"><div class="setting-row flat"><label for="ManualEnabled">강제 검은 화면 단축키</label><input id="ManualEnabled" data-field type="checkbox" class="switch"></div><div class="setting-row flat"><label for="ManualFirst"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F9</kbd></label><select id="ManualFirst" data-field></select></div><div class="setting-row flat"><label for="ManualSecond"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F10</kbd></label><select id="ManualSecond" data-field></select></div><div class="right group-actions"><button class="primary" data-button="ApplyManual">적용</button></div><p data-message="ManualStatus" class="message" role="status"></p></div>
 </section>
 
 <section id="Layout" class="page" hidden aria-labelledby="LayoutTitle">
@@ -50,20 +116,132 @@
 <div class="sequence-labels"><span>50%</span><span>70%</span><span>100%</span></div>
 <span class="sub-label">현재 모니터 비율 · 중앙 정렬</span></article>
 </div>
-<div class="card setting-row"><label for="CenterPercent">중앙 창 너비<span class="sub-label" id="centerKeys"></span></label><div class="inline"><input id="CenterPercent" data-field type="number" min="10" max="100" aria-label="중앙 창 너비 백분율"><span>%</span></div></div><p data-message="CenterValidation" class="message"></p>
-<button class="primary" data-button="ApplyCenter">적용</button><p data-message="CenterStatus" class="message" role="status"></p></section>
+<div class="card control-group"><div class="setting-row"><label for="CenterPercent">중앙 창 너비<span class="sub-label" id="centerKeys"></span></label><div class="inline"><input id="CenterPercent" data-field type="number" min="10" max="100" aria-label="중앙 창 너비 백분율"><span>%</span></div></div><p data-message="CenterValidation" class="message"></p>
+<div class="right group-actions"><button class="primary" data-button="ApplyCenter">적용</button></div><p data-message="CenterStatus" class="message" role="status"></p></div></section>
 
-<section id="Shortcuts" class="page" hidden aria-labelledby="ShortcutsTitle"><div class="page-heading"><h1 id="ShortcutsTitle">단축키</h1></div><div class="shortcut-section"><h2>밝기</h2>
-<div class="card setting-row"><label for="WindowsBrightnessEnabled">Windows 밝기 및 키보드 밝기 키 연동</label><input id="WindowsBrightnessEnabled" data-field type="checkbox" class="switch"></div>
-<div class="card setting-row"><label for="BrightnessHotkeys">밝기 단축키 사용</label><input id="BrightnessHotkeys" data-field type="checkbox" class="switch"></div><div class="card"><div class="key-grid"><label>보조키<select id="BrightnessModifier" data-field></select></label><label>낮추기<select id="BrightnessDown" data-field></select></label><label>높이기<select id="BrightnessUp" data-field></select></label></div><div class="setting-row flat"><label for="BrightnessTarget">단축키 대상</label><select id="BrightnessTarget" data-field></select></div><div class="setting-row flat"><label for="BrightnessStep">조절 간격</label><div class="inline"><input id="BrightnessStep" data-field type="number" min="1" max="20" aria-label="밝기 변경 간격"><span>%</span></div></div></div><button data-button="ApplyBrightness" class="primary">저장</button><p data-message="ShortcutsStatus" class="message" role="status"></p></div><div class="shortcut-section"><div class="card shortcut-editor" id="layoutShortcutEditor"><div class="feature-heading"><h2>창 배치 · 크기 조절</h2><button id="resetLayoutShortcuts">기본값</button></div><div class="setting-row flat"><label for="LayoutEnabled">단축키 사용</label><input id="LayoutEnabled" data-field type="checkbox" class="switch"></div><div id="layoutShortcutRows"></div></div><button class="primary" data-button="ApplyLayout">저장</button><p data-message="LayoutStatus" class="message" role="status"></p></div></section>
+<section id="Shortcuts" class="page" hidden aria-labelledby="ShortcutsTitle">
+<div class="page-heading"><h1 id="ShortcutsTitle">단축키</h1></div>
+<div class="card control-group shortcut-section" aria-labelledby="brightnessShortcutTitle">
+<div class="section-heading"><h2 id="brightnessShortcutTitle">밝기</h2></div>
+<div class="setting-row"><label for="WindowsBrightnessEnabled">Windows 밝기 및 키보드 밝기 키 연동</label><input id="WindowsBrightnessEnabled" data-field type="checkbox" class="switch"></div>
+<div class="setting-row"><label for="BrightnessHotkeys">밝기 단축키 사용</label><input id="BrightnessHotkeys" data-field type="checkbox" class="switch"></div>
+<div class="key-grid"><label>보조키<select id="BrightnessModifier" data-field></select></label><label>낮추기<select id="BrightnessDown" data-field></select></label><label>높이기<select id="BrightnessUp" data-field></select></label></div>
+<div class="setting-row"><label for="BrightnessTarget">단축키 대상</label><select id="BrightnessTarget" data-field></select></div>
+<div class="setting-row"><label for="BrightnessStep">조절 간격</label><div class="inline"><input id="BrightnessStep" data-field type="number" min="1" max="20" aria-label="밝기 변경 간격"><span>%</span></div></div>
+<div class="right group-actions"><button data-button="ApplyBrightness" class="primary">저장</button></div><p data-message="ShortcutsStatus" class="message" role="status"></p>
+</div>
+<div class="card control-group shortcut-section" id="layoutShortcutEditor" aria-labelledby="layoutShortcutTitle">
+<div class="section-heading"><h2 id="layoutShortcutTitle">창 배치 · 크기 조절</h2><button id="resetLayoutShortcuts">기본값</button></div>
+<div class="setting-row"><label for="LayoutEnabled">단축키 사용</label><input id="LayoutEnabled" data-field type="checkbox" class="switch"></div>
+<div id="layoutShortcutRows"></div>
+<div class="right group-actions"><button class="primary" data-button="ApplyLayout">저장</button></div><p data-message="LayoutStatus" class="message" role="status"></p>
+</div>
+</section>
 
-<section id="General" class="page" hidden aria-labelledby="GeneralTitle"><div class="page-heading"><h1 id="GeneralTitle">일반</h1></div><div class="card setting-row"><label for="Language">언어</label><select id="Language" data-field aria-label="언어"></select></div><div class="card setting-row"><label for="AppearanceMode">시간별 색상</label><select id="AppearanceMode" data-field></select></div><div class="card setting-row"><label for="KoreanFont">한글 글꼴</label><select id="KoreanFont" data-field></select></div><div class="card setting-row"><label for="UseBackdrop">창 뒤 배경 블러</label><input id="UseBackdrop" data-field type="checkbox" class="switch"></div><p data-message="AppearanceStatus" class="message"></p><div class="card setting-row"><label for="AutoStart">로그인 시 자동 실행</label><input id="AutoStart" data-field type="checkbox" class="switch"></div></section>
+<section id="General" class="page" hidden aria-labelledby="GeneralTitle">
+<div class="page-heading"><h1 id="GeneralTitle">일반</h1></div>
+<div class="card control-group general-group" aria-labelledby="appearanceTitle">
+  <div class="section-heading"><h2 id="appearanceTitle">외형 및 언어</h2></div>
+  <div class="setting-row"><label for="Language">언어</label><select id="Language" data-field aria-label="언어"></select></div>
+  <div class="setting-row"><label for="AppearanceMode">테마</label><select id="AppearanceMode" data-field></select></div>
+  <div class="setting-row"><label for="KoreanFont">한글 글꼴</label><select id="KoreanFont" data-field></select></div>
+  <div class="setting-row"><label for="UseBackdrop">창 뒤 배경 블러</label><input id="UseBackdrop" data-field type="checkbox" class="switch"></div>
+  <p data-message="AppearanceStatus" class="message"></p>
+  <p data-message="KoreanFontStatus" class="message"></p>
+</div>
+<div class="card control-group general-group">
+  <div class="setting-row"><label for="AutoStart">로그인 시 자동 실행</label><input id="AutoStart" data-field type="checkbox" class="switch"></div>
+</div>
+</section>
 
-<section id="Help" class="page" hidden aria-labelledby="HelpTitle"><div class="page-heading"><h1 id="HelpTitle">도움말</h1></div>
-<details class="card" open><summary>화면 보호</summary><p>선택한 모니터의 화면 내용이 대기 시간 동안 바뀌지 않으면 그 화면만 검게 가립니다. 마우스가 들어오거나 뒤쪽 화면이 바뀌면 해제합니다. 마우스가 있는 화면은 가리지 않으며, 다른 화면의 감시는 계속됩니다.</p><p>배경화면 움직임 무시를 켜면 Lively 같은 움직이는 배경화면과 앱 주변에 노출된 바탕화면 영역을 비교에서 제외합니다. 실제 앱 창 안의 변화는 계속 감지합니다.</p><p>Ctrl + Alt + F9 / F10으로 지정한 모니터를 강제로 가립니다. 마우스가 해당 화면에 들어오면 해제되며, 이미 마우스가 있으면 밖으로 나갔다 들어올 때 해제됩니다. 같은 단축키를 다시 눌러도 해제할 수 있습니다.</p><p>자동 감시를 켜면 앱 실행과 함께 감시를 시작합니다. 설정 창을 열거나 닫아도 감시는 계속됩니다. 대상 모니터와 대기 시간은 자동 저장됩니다. 토글을 끄면 다음 실행에도 꺼진 상태를 유지합니다. 모니터가 재연결되면 저장한 대상을 찾아 감시를 재개합니다.</p></details>
-<details class="card"><summary>밝기와 단축키</summary><p>자동 감시를 켜면 선택한 모니터마다 입력이 없는 시간을 따로 잽니다. 마우스는 포인터가 있는 화면, 키보드는 활성 창이 있는 화면에 적용됩니다. 1~100%에서는 현재 밝기가 설정값보다 높을 때만 밝기를 낮춥니다. 0%에서는 전원과 밝기를 그대로 두고 화면을 검게 가립니다. 해당 화면에 입력하면 바로 해제됩니다.</p><p>입력이 돌아오면 해당 모니터를 원래 밝기로 한 번에 복원합니다. 실제 반영에는 DDC/CI 응답 시간이 걸립니다. 밝기를 직접 조절하면 입력한 값이 우선하며, 밝기 동기화를 켜면 선택한 모니터를 같은 값으로 맞춥니다. 자동으로 낮추기 전에 원래 밝기를 저장하므로 재부팅 후 앱이 실행되면 복원합니다. 로그인 시 자동 실행을 켜 두세요. 이전 버전에서 이미 원래 값을 잃은 밝기는 한 번 직접 맞춰 주세요.</p><p>DDC/CI 표준 밝기 명령(0x10)으로 모니터를 조절합니다. 모니터 OSD의 DDC/CI가 켜져 있어야 하며 HDR이나 특정 화면 모드에서는 조절이 제한될 수 있습니다.</p><p>‘함께 조절’은 선택한 모니터에 동일한 값을 적용합니다. 밝기가 40%, 60%일 때 +5를 누르면 둘 다 65%가 됩니다. 동기화를 켜면 개별 슬라이더와 단축키도 연결된 모니터에 같은 값을 적용합니다. 꺼도 ‘함께 조절’은 선택한 모니터를 같이 조절합니다.</p><p>슬라이더에 마우스를 올리면 은은하게 밝아집니다. 실제 밝기는 드래그, 방향키, 마우스 휠 또는 +/−로 변경합니다. 휠 한 칸은 2%입니다.</p><p>Windows에서 밝기를 보고하면 같은 값으로 맞춥니다. 그 외에는 키보드의 화면 밝기 키로 설정한 간격만큼 조절합니다.</p><p>밝기 단축키는 기본 오른쪽 Alt + F2 / F3입니다. 한국어 키보드에서 오른쪽 Alt가 한/영 키로 동작하면 단축키 탭에서 보조키를 변경하세요. Ctrl+Alt·AltGr의 F9~F12는 공통 단축키로 예약되어 있습니다.</p><p>nit는 Windows가 보고한 피크·전체 화면 휘도 메타데이터입니다. 현재 밝기의 실측값이 아니며 %를 nit로 환산하지 않습니다.</p></details>
-<details class="card"><summary>창 배치와 크기 조절</summary><p>단축키의 창 배치 · 크기 조절에서 각 동작의 보조키와 키를 변경하고 저장을 누르세요. 기본값 버튼은 편집 중인 키를 초기화합니다. 저장 전에는 기존 단축키가 유지됩니다.</p><p>Win + 방향키를 반복해서 누르면 해당 방향 기준으로 ½ → ⅔ → 전체 작업 영역으로 순환합니다. Win + Del은 설정한 너비의 16:9 중앙 창 → 전체 작업 영역으로 순환합니다. 작업 표시줄은 제외합니다.</p><p>Win + Backspace는 현재 모니터 작업 영역의 가로·세로를 각각 50% → 70% → 100%로 순환합니다. 50%와 70%는 중앙 정렬이고 100%는 최대화입니다. 가로·세로 모니터 모두 해당 작업 영역의 비율을 유지합니다. 다른 배치 단축키를 누르거나 창을 직접 옮기고 크기를 바꾸면 다음 순환은 처음부터 시작합니다.</p><p>Windows의 기본 Win + 방향키 동작을 대신합니다. 창 배치 기능을 끄면 기본 동작으로 돌아갑니다. 관리자 권한 앱이나 최소 크기 제한이 있는 일부 창은 배치가 제한될 수 있습니다.</p></details>
-<details class="card"><summary>실행 및 공통 단축키</summary><p>Ctrl + Alt + F11 · 설정 열기<br>Ctrl + Alt + F12 · 화면 보호 일시정지 / 재시작</p><p>트레이 아이콘을 두 번 클릭해도 설정을 열 수 있습니다. X 버튼은 트레이로 숨기며, 완전히 종료하려면 왼쪽 아래 ‘종료’를 사용하세요. 로그인 시 자동 실행을 켜면 창 없이 실행하고 저장한 설정으로 감시를 시작합니다.</p><p>설정은 EXE 옆의 MonitorShade.settings.xml에 보관합니다. 화면 비교는 메모리에서 처리하며 저장하거나 전송하지 않습니다. 잠금·화면보호기·절전 중에는 조용히 대기합니다. 직접 일시정지한 경우에는 자동으로 감시를 재개하지 않습니다.</p><p>화면 공유에는 검은 오버레이 대신 뒤쪽 내용이 보일 수 있습니다. DRM 영상·독점 전체 화면·보안 화면은 변화 감지가 제한될 수 있습니다.</p></details>
-<details class="card"><summary>외형과 렌더링</summary><p>아침 9시의 흰색·살구빛, 낮의 옅은 세이지, 저녁의 올리브색으로 색상이 이어집니다. 일반에서 고정 색상도 선택할 수 있습니다.</p><p>설정 화면은 Chromium 기반 WebView2가 그립니다. 한글은 내장 Pretendard, 숫자는 Manrope를 사용합니다. Windows DWM Acrylic이 창 뒤를 실시간으로 흐리게 처리하며, 배경 캡처용 보조 창은 만들지 않습니다.</p><p>Windows 11 22H2 이상에서 시스템 투명도 효과가 켜져 있어야 Acrylic이 적용됩니다. 지원되지 않거나 고대비 모드이면 단색 배경으로 표시합니다. WebView2 Runtime이 필요하며 실행 중인 버전은 Microsoft Edge와 함께 관리됩니다.</p><details><summary>글꼴 및 구성 요소 라이선스</summary><pre id="licenses"></pre></details></details>
-<div class="card"><h2>진단</h2><div class="diagnostic-buttons"><button data-button="Diagnose">화면 보호 진단</button><button data-button="TestLayout">창 배치 진단</button><button data-button="BrightnessCapabilities">DDC/CI 지원 정보</button></div><p data-message="HelpStatus" class="message" role="status"></p><p data-message="DdcStatus" class="message" role="status"></p><div id="ddcDetails"></div></div><p class="sub-label" id="author">iismn · iismn.ws@gmail.com</p></section>
-</main></div><div id="toast" role="alert" hidden></div></body></html>
+<section id="Help" class="page" hidden aria-labelledby="HelpTitle">
+  <div class="page-heading"><h1 id="HelpTitle">도움말</h1></div>
+  <div class="help-topics">
+    <details class="help-topic">
+      <summary><span>화면 보호</span></summary>
+      <ul class="help-list" role="list">
+        <li><strong>기능:</strong> 화면이 설정한 시간 동안 바뀌지 않으면 선택한 모니터만 검게 가립니다. 포인터가 들어오거나 화면 내용이 바뀌면 해제됩니다.</li>
+        <li><strong>사용:</strong> 자동 감시를 켜고 대상 모니터와 대기 시간을 선택하세요. 설정은 자동 저장되고, 모니터가 다시 연결되면 감시를 재개합니다.</li>
+        <li><strong>강제 가리기:</strong> Ctrl + Alt + F9 / F10을 누르세요. 다시 누르거나 포인터를 화면에 넣으면 해제됩니다. 포인터가 이미 안에 있으면 밖으로 옮겼다가 다시 넣으세요.</li>
+        <li><strong>배경화면:</strong> 배경화면 움직임 무시를 켜면 Lively 등 움직이는 배경을 제외하고 앱 창의 변화만 감지합니다.</li>
+        <li><strong>주의:</strong> 포인터가 있는 화면에는 자동으로 검은 화면을 띄우지 않습니다. 화면 공유에는 가려진 내용이 보일 수 있고, DRM 영상과 독점 전체 화면에서는 변화 감지가 제한됩니다.</li>
+      </ul>
+    </details>
+    <details class="help-topic">
+      <summary><span>밝기와 동기화</span></summary>
+      <ul class="help-list" role="list">
+        <li><strong>기능:</strong> DDC/CI로 각 모니터의 밝기를 조절합니다. 밝기 동기화를 켜면 선택된 모니터에 같은 값이 적용됩니다.</li>
+        <li><strong>사용:</strong> 슬라이더, 방향키, 휠 또는 +/−로 조절하세요. 큰 밝기 숫자를 누르면 값을 직접 입력할 수 있습니다.</li>
+        <li><strong>기본 단축키:</strong> 오른쪽 Alt + F2 / F3으로 밝기를 내리거나 올립니다. 키보드의 밝기 키는 Windows가 밝기 값을 제공하면 그 값에 맞추고, 그 외에는 설정한 간격으로 조절합니다.</li>
+        <li><strong>주의:</strong> 모니터 메뉴에서 DDC/CI를 켜세요. HDR과 일부 화면 모드가 밝기 조절을 제한할 수 있습니다. 오른쪽 Alt가 한/영 키로 동작하면 단축키에서 보조키를 바꾸세요.</li>
+      </ul>
+    </details>
+    <details class="help-topic">
+      <summary><span>입력 없을 때 밝기</span></summary>
+      <ul class="help-list" role="list">
+        <li><strong>기능:</strong> 자동 감시 중에는 선택한 모니터별로 입력이 없는 시간을 계산합니다. 현재 밝기가 설정값보다 높으면 낮춥니다. 0%는 모니터 전원을 유지한 채 검은 화면으로 가립니다.</li>
+        <li><strong>복원:</strong> 포인터가 움직인 모니터나 키보드 입력을 받은 활성 창의 모니터를 원래 밝기로 복원합니다. 자동으로 밝기를 낮춘 상태에서 종료되면 다음 앱 실행 때 복원합니다.</li>
+        <li><strong>주의:</strong> 직접 조절한 밝기가 우선합니다. 모니터가 값을 적용하는 데 걸리는 시간은 DDC/CI 응답 속도에 따라 달라집니다.</li>
+      </ul>
+    </details>
+    <details class="help-topic">
+      <summary><span>창 배치와 크기 조절</span></summary>
+      <ul class="help-list" role="list">
+        <li><strong>기능:</strong> 현재 모니터의 작업 영역에 창을 배치합니다. 작업 표시줄 영역은 제외합니다.</li>
+        <li><strong>기본 단축키:</strong> Win + 방향키는 가장자리에서 ½ → ⅔ → 전체로 순환합니다. Win + Del은 16:9 중앙 배치 ↔ 전체, Win + Backspace는 작업 영역 비율을 유지하며 50% → 70% → 최대화로 순환합니다.</li>
+        <li><strong>변경:</strong> 단축키에서 키 조합을 변경한 뒤 저장을 누르세요.</li>
+        <li><strong>주의:</strong> 창 배치를 끄면 Windows 기본 단축키로 돌아갑니다. 관리자 권한 앱이나 최소 크기 제한이 있는 창은 배치가 제한될 수 있습니다.</li>
+      </ul>
+    </details>
+    <details class="help-topic">
+      <summary><span>실행 및 공통 단축키</span></summary>
+      <ul class="help-list" role="list">
+        <li><strong>기능:</strong> 로그인 시 자동 실행을 켜면 트레이에서 시작합니다. 자동 감시가 켜져 있으면 저장한 설정으로 감시합니다.</li>
+        <li><strong>사용:</strong> Ctrl + Alt + F11 또는 트레이 아이콘을 두 번 클릭해 설정을 엽니다. Ctrl + Alt + F12는 감시를 일시정지하거나 재개합니다.</li>
+        <li><strong>종료:</strong> 창의 X 버튼은 트레이로 숨깁니다. 앱을 끝내려면 왼쪽 메뉴 또는 트레이에서 종료를 선택하세요.</li>
+        <li><strong>저장:</strong> 설정은 EXE 옆 MonitorShade.settings.xml에 저장합니다. 화면 비교는 메모리에서만 처리합니다.</li>
+        <li><strong>주의:</strong> 잠금, 화면보호기, 절전 상태에서는 감시가 대기합니다. 직접 일시정지한 경우에는 직접 재개하세요.</li>
+      </ul>
+    </details>
+    <details class="help-topic">
+      <summary><span>외형과 렌더링</span></summary>
+      <ul class="help-list" role="list">
+        <li><strong>기능:</strong> 일반에서 Windows 테마, 흰색, 검정 또는 시간별 자동 색상을 선택할 수 있습니다.</li>
+        <li><strong>글꼴:</strong> 한글은 SUIT, 영문과 밝기 숫자는 Space Grotesk, 단축키는 Space Mono를 기본으로 사용합니다.</li>
+        <li><strong>주의:</strong> 배경 블러는 Windows 11 22H2 이상에서 시스템 투명도 효과가 켜져 있어야 적용됩니다. 사용 조건을 충족하지 않거나 고대비 모드에서는 단색 배경을 사용합니다. 설정 화면에는 Microsoft Edge WebView2 Runtime이 필요합니다.</li>
+      </ul>
+      <details class="help-licenses">
+        <summary id="LicensesTitle"><span>글꼴 및 구성 요소 라이선스</span></summary>
+        <pre id="licenses" tabindex="0" aria-labelledby="LicensesTitle"></pre>
+      </details>
+    </details>
+  </div>
+  <section class="help-diagnostics" aria-labelledby="DiagnosticsTitle">
+    <h2 id="DiagnosticsTitle">진단</h2>
+    <div class="diagnostic-buttons">
+      <button data-button="Diagnose">화면 보호 진단</button>
+      <button data-button="TestLayout">창 배치 진단</button>
+      <button data-button="BrightnessCapabilities">지원 정보 새로고침</button>
+    </div>
+    <p data-message="HelpStatus" class="message" role="status"></p>
+    <p data-message="DdcStatus" class="message" role="status"></p>
+    <h3 id="DdcDetailsTitle">연결된 모니터</h3>
+    <div id="ddcDetails"></div>
+  </section>
+  <p id="version">1.20.4</p>
+</section>
+</main><nav class="section-navigation" aria-label="설정 메뉴 이동">
+  <button id="previousSection" type="button"><i data-icon="arrowUp"></i><span>첫 화면</span></button>
+  <button id="overviewSection" type="button" hidden aria-label="디스플레이 메뉴"><i data-icon="overview"></i></button>
+  <button id="nextSection" type="button"><span>밝기</span><i data-icon="arrowDown"></i></button>
+</nav></div></div>
+</div></div>
+<dialog id="brightnessDialog" aria-labelledby="brightnessDialogTitle">
+  <form id="brightnessForm">
+    <header class="dialog-heading"><button type="button" class="icon-button" id="closeBrightness" aria-label="닫기"><i data-icon="close"></i></button><h2 id="brightnessDialogTitle">전체 밝기</h2></header>
+    <label class="entry-value"><input id="masterNumber" name="brightness" type="number" min="0" max="100" step="1" inputmode="numeric" aria-label="전체 밝기 직접 입력" aria-describedby="brightnessError" required><span>%</span></label>
+    <p id="brightnessError" class="message" role="status"></p>
+    <button type="submit" class="primary">적용</button>
+  </form>
+</dialog>
+<div id="toast" role="alert" hidden></div></body></html>

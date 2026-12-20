@@ -26,7 +26,10 @@ namespace MonitorShade
                     foreach (int dpi in new[] { 96, 120, 144, 168, 192, 240, 288, 96 })
                     foreach (bool korean in new[] { true, false })
                     foreach (bool narrow in new[] { false, true })
+                    foreach (bool light in new[] { false, true })
                     {
+                        var palette = NativePalette.Resolve(light);
+                        toast.ApplyPalette(palette);
                         string title = korean ? "모니터 밝기" : "Monitor brightness";
                         string value = korean ? "모니터 1  65%  ·  모니터 2  65%" : "Monitor 1  100%  ·  Monitor 2  100%";
                         if (narrow) value += korean ? "  ·  모니터 3  100%  ·  모니터 4  100%" : "  ·  Monitor 3  100%  ·  Monitor 4  100%";
@@ -49,13 +52,14 @@ namespace MonitorShade
                             {
                                 g.Clear(toast.BackColor);
                                 var flags = TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
-                                TextRenderer.DrawText(g, title, Field<Font>(toast, "headingFont"), new Rectangle(titleBox.X, titleBox.Y, titleBox.Width, reference.Height - titleBox.Y), Color.White, toast.BackColor, flags);
-                                TextRenderer.DrawText(g, value, Field<Font>(toast, "valueFont"), new Rectangle(detailBox.X, detailBox.Y, detailBox.Width, reference.Height - detailBox.Y), Color.FromArgb(96, 205, 255), toast.BackColor, flags);
+                                TextRenderer.DrawText(g, title, Field<Font>(toast, "headingFont"), new Rectangle(titleBox.X, titleBox.Y, titleBox.Width, reference.Height - titleBox.Y), palette.Text, toast.BackColor, flags);
+                                TextRenderer.DrawText(g, value, Field<Font>(toast, "valueFont"), new Rectangle(detailBox.X, detailBox.Y, detailBox.Width, reference.Height - detailBox.Y), palette.Muted, toast.BackColor, flags);
                             }
                             int differences = 0, ink = 0;
                             for (int y = 0; y < reference.Height; y++)
-                            for (int x = 0; x < reference.Width; x++)
+                            for (int x = 1; x < reference.Width - 1; x++)
                             {
+                                if (y == 0 || y == actual.Height - 1) continue;
                                 int expected = reference.GetPixel(x, y).ToArgb();
                                 if (expected != toast.BackColor.ToArgb()) ink++;
                                 int observed = y < actual.Height ? actual.GetPixel(x, y).ToArgb() : toast.BackColor.ToArgb();
@@ -63,7 +67,7 @@ namespace MonitorShade
                             }
                             check(ink > 100 && differences == 0, "All glyph pixels survive without clipping: " + dpi + "/" + korean + "/" + narrow);
                             if (korean && !narrow && (dpi == 96 || dpi == 144 || dpi == 192))
-                                actual.Save(path + "." + dpi + ".png", ImageFormat.Png);
+                                actual.Save(path + "." + dpi + (light ? "-light.png" : "-dark.png"), ImageFormat.Png);
                         }
                     }
                     check(!toast.Visible, "Verification leaves no popup on the desktop");

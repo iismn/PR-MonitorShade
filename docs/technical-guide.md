@@ -1,8 +1,8 @@
-# MonitorShade
+# Display Manager.
 
 Windows용 작은 OLED 모니터 보호 유틸리티입니다. 선택한 모니터의 화면 내용이 일정 시간 동안 바뀌지 않으면 해당 화면만 검은 오버레이로 가립니다. 다른 모니터에서의 작업은 계속할 수 있습니다.
 
-현재 소스 버전은 **1.18.17**입니다.
+**Windows 1.20.4**
 
 1.15.1의 Pretendard와 반투명 디자인을 기준으로 설정 화면을 **Chromium 기반 WebView2**로 전환했습니다. WPF 텍스트의 픽셀 정렬 대신 Chromium의 자연스러운 글꼴 렌더링을 사용합니다. 창 뒤는 Windows DWM Acrylic이 실시간으로 처리하며, 배경 캡처용 보조 창을 만들지 않습니다. 감시·DDC/CI·창 배치·단축키 로직은 기존 네이티브 코드를 사용합니다.
 
@@ -44,9 +44,9 @@ Windows용 작은 OLED 모니터 보호 유틸리티입니다. 선택한 모니�
 
 Windows 10 버전 2004 이상 또는 Windows 11, .NET Framework 4.8, Microsoft Edge WebView2 Runtime이 필요합니다. x64 전용입니다. WebView2 Runtime이 없는 PC에서는 [Microsoft 공식 배포처](https://developer.microsoft.com/microsoft-edge/webview2/)의 Evergreen Runtime을 설치하세요.
 
-빌드한 `MonitorShade.exe`를 쓰기 가능한 폴더에 두고 실행하세요. 설정은 EXE 옆의 `MonitorShade.settings.xml`에 자동 저장됩니다. 글꼴·HTML·WebView2 SDK 파일은 EXE에 포함되어 별도 리소스 파일은 필요하지 않습니다. SDK DLL은 첫 실행 시 `%LOCALAPPDATA%\MonitorShade\WebView2SDK`에 풀고 브라우저 캐시는 `%LOCALAPPDATA%\MonitorShade\WebView2`에 보관합니다.
+빌드한 `Display Manager.exe`를 쓰기 가능한 폴더에 두고 실행하세요. 설정은 EXE 옆의 `MonitorShade.settings.xml`에 자동 저장됩니다. 글꼴·HTML·WebView2 SDK 파일은 EXE에 포함되어 있습니다. SDK DLL은 첫 실행 시 `%LOCALAPPDATA%\MonitorShade\WebView2SDK`에 풀고 브라우저 캐시는 `%LOCALAPPDATA%\MonitorShade\WebView2`에 보관합니다.
 
-- 기본 실행: 설정 창 없이 트레이에서 시작합니다. `WatchEnabled`가 켜져 있으면 약 3초 뒤 감시를 시작합니다. `--settings`로 창을 표시해도 같은 규칙을 따릅니다.
+- Windows 로그인 시 `--autostart`로 실행하면 트레이에서 시작합니다. 직접 실행하거나 `--settings`로 실행하면 창이 열립니다. 두 방식 모두 `WatchEnabled`가 켜져 있으면 약 3초 뒤 감시를 시작합니다.
 - 설정 열기: 트레이 아이콘을 두 번 클릭하거나 `Ctrl + Alt + F11`을 누릅니다.
 - **화면 보호 → 자동 감시**는 `WatchEnabled`로 저장하며 기존 설정에서 필드가 없으면 켜짐을 사용합니다. 토글, 트레이 메뉴, `Ctrl + Alt + F12`가 같은 상태를 변경합니다. 끈 상태는 다음 실행에도 유지합니다.
 - 모니터 선택·대기 시간·배경 제외 변경은 400ms 뒤 자동 저장·적용합니다. 유효하지 않은 대기 시간은 저장하지 않으며 끄기 동작은 항상 가능합니다. 설정 창을 열거나 닫아도 감시는 유지됩니다. 대상 목록만 바뀌면 나머지 모니터의 기존 감시와 유휴 시간은 유지합니다.
@@ -55,7 +55,7 @@ Windows 10 버전 2004 이상 또는 Windows 11, .NET Framework 4.8, Microsoft E
 
 ```powershell
 # 설정 창을 바로 열기
-.\MonitorShade.exe --settings
+& '.\Display Manager.exe' --settings
 ```
 
 기존 버전에서 업데이트하려면 트레이 메뉴의 **종료**로 앱을 닫고, 기존 EXE를 새 파일로 교체하세요. 같은 폴더의 `MonitorShade.settings.xml`을 유지하면 기존 감시 대상과 단축키 설정을 이어서 사용합니다. 기본 실행은 계속 창 없이 트레이에서 시작합니다.
@@ -86,7 +86,7 @@ Windows의 .NET Framework 컴파일러로 빌드합니다. 첫 빌드에서 공�
 powershell -NoProfile -ExecutionPolicy Bypass -File .\source\build.ps1
 ```
 
-저장소 루트에 `MonitorShade.exe`가 생성됩니다. 이 명령의 실행 정책 옵션은 해당 프로세스에만 적용됩니다.
+저장소 루트에 `Display Manager.exe`가 생성됩니다. 이 명령의 실행 정책 옵션은 해당 프로세스에만 적용됩니다.
 
 ## 검증
 

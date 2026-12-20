@@ -33,15 +33,16 @@ jobs:
           }
       - name: Verify and package
         run: |
-          $version = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path MonitorShade.exe).Path).Version.ToString(3)
-          if (-not (Select-String -SimpleMatch -Quiet -Path source/web/index.html -Pattern ">$version</span>")) { throw "Web and app versions differ" }
-          $hash = (Get-FileHash MonitorShade.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  MonitorShade.exe" | Set-Content SHA256SUMS.txt -Encoding ascii
+          $exe = 'Display Manager.exe'
+          $version = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path -LiteralPath $exe).Path).Version.ToString(3)
+          if (-not (Select-String -SimpleMatch -Quiet -Path source/web/index.html -Pattern ">$version</p>")) { throw "Web and app versions differ" }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $exe" | Set-Content SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: MonitorShade-Windows
           path: |
-            MonitorShade.exe
+            Display Manager.exe
             SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7

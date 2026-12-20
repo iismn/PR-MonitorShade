@@ -25,15 +25,15 @@ namespace MonitorShade
             get
             {
                 using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey))
-                    return key != null && string.Equals(key.GetValue("MonitorShade") as string, Command(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase);
+                    return key != null && string.Equals(key.GetValue(Program.ProductName) as string, Command(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase);
             }
         }
         internal static void SetEnabled(bool enabled)
         {
             using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey))
             {
-                if (enabled) key.SetValue("MonitorShade", Command(Application.ExecutablePath), RegistryValueKind.String);
-                else key.DeleteValue("MonitorShade", false);
+                if (enabled) key.SetValue(Program.ProductName, Command(Application.ExecutablePath), RegistryValueKind.String);
+                else key.DeleteValue(Program.ProductName, false);
             }
         }
         internal static Screen FindTarget(string name) { return string.IsNullOrWhiteSpace(name) ? null : Screen.AllScreens.FirstOrDefault(s => s.DeviceName == name); }
@@ -101,7 +101,7 @@ namespace MonitorShade
             preview = previewMode;
             displayRecovery = new DisplayRecovery(watcher);
             reconnectTimer.Tick += delegate { ReconcileDisplays(); };
-            Text = "MonitorShade";
+            Text = Program.ProductName;
             Width = 1120; Height = 840; MinWidth = 960; MinHeight = 640;
             WindowStartupLocation = W.WindowStartupLocation.CenterScreen;
             Background = M.Brushes.Transparent;
@@ -135,9 +135,11 @@ namespace MonitorShade
             Find<C.CheckBox>("WatchEnabled").IsChecked = watchEnabled;
             startupPending = watchEnabled && !preview;
             appearance = preferences.Appearance; appearance.Normalize(); ApplyTheme(null);
-            if (!File.Exists(preferencesPath)) preferences.DeviceNames = Screen.AllScreens.Select(s => s.DeviceName).ToArray();
+            if (preview) preferences.DeviceNames = PreviewDisplays().Select(display => display.DeviceName).ToArray();
+            else if (!File.Exists(preferencesPath)) preferences.DeviceNames = Screen.AllScreens.Select(s => s.DeviceName).ToArray();
             displaySelection = new DisplaySelection(preferences);
             brightnessPage = new BrightnessPage(ui, preview ? new BrightnessPreferences() : preferences.Brightness, preferencesPath, preview);
+            brightnessPage.ToastUsesLightTheme = CurrentLightTheme;
             if (!preview && !diagnostic) brightnessPage.EnableStartupBrightness();
             manualShade = new ManualShadePage(ui, preview ? new ManualShadePreferences() : preferences.ManualShade, preferencesPath, preview, delegate { return Handle; }, watcher);
             brightnessPage.BindingChanged += delegate { SetLayoutHook(); };
@@ -185,16 +187,23 @@ namespace MonitorShade
             ValidateWait();
 
             ContextMenuStrip menu = new ContextMenuStrip();
+            menu.ShowImageMargin = false;
+            menu.ShowCheckMargin = false;
+            menu.MinimumSize = new Size(180, 0);
+            menu.Padding = new Padding(4);
             menu.Items.Add("설정 열기", null, delegate { OpenSettings(); });
             pauseItem = new ToolStripMenuItem("감시 시작 / 다시 시작", null, delegate { Toggle(); });
             menu.Items.Add(pauseItem); menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("종료", null, delegate { ExitApplication(); });
-            tray = new NotifyIcon { Icon = trayIcon, Text = "MonitorShade · 준비됨", ContextMenuStrip = menu, Visible = !preview };
+            foreach (ToolStripItem item in menu.Items) if (!(item is ToolStripSeparator)) item.Padding = new Padding(9, 7, 9, 7);
+            tray = new NotifyIcon { Icon = trayIcon, Text = Program.ProductName, ContextMenuStrip = menu, Visible = !preview };
+            ApplyTrayTheme(!dark);
+            menu.Opening += delegate { ApplyTrayTheme(CurrentLightTheme()); };
             tray.DoubleClick += delegate { OpenSettings(); };
-            arranger.Failed += delegate(string reason) { Find<C.TextBlock>("LayoutStatus").Text = reason; tray.ShowBalloonTip(3000, UiText.Translate("MonitorShade 창 배치"), UiText.Translate(reason), ToolTipIcon.Info); };
+            arranger.Failed += delegate(string reason) { Find<C.TextBlock>("LayoutStatus").Text = reason; tray.ShowBalloonTip(3000, Program.ProductName, UiText.Translate(reason), ToolTipIcon.Info); };
             watcher.StateChanged += UpdateWatchingStatus;
             manualShade.Controller.Changed += UpdateWatchingStatus;
-            watcher.Failed += delegate(string reason) { UpdateWatchingStatus(); status.Text = watcher.RunningCount + "대 감시 · 일부 중지"; tray.ShowBalloonTip(4000, UiText.Translate("MonitorShade 일부 감시 중지"), UiText.Translate(reason), ToolTipIcon.Warning); };
+            watcher.Failed += delegate(string reason) { UpdateWatchingStatus(); status.Text = watcher.RunningCount + "대 감시 · 일부 중지"; tray.ShowBalloonTip(4000, Program.ProductName, UiText.Translate(reason), ToolTipIcon.Warning); };
             if (!preview)
             {
                 SystemEvents.DisplaySettingsChanged += DisplayChanged;
@@ -237,7 +246,7 @@ namespace MonitorShade
             {
                 if (startupAttempts < 30) return;
                 CancelAutomaticStart(); Pause(e.Message);
-                tray.ShowBalloonTip(4000, UiText.Translate("MonitorShade 자동 시작 확인"), UiText.Translate(e.Message), ToolTipIcon.Warning);
+                tray.ShowBalloonTip(4000, Program.ProductName, UiText.Translate(e.Message), ToolTipIcon.Warning);
             }
         }
         private void ChangeStartup(bool enable)
@@ -369,9 +378,9 @@ namespace MonitorShade
             try
             {
                 string licenses = "";
-                foreach (string name in new[] { "pretendard-license.txt", "manrope-ofl.txt" })
+                foreach (string name in new[] { "pretendard-license.txt", "manrope-ofl.txt", "suit-ofl.txt", "spacegrotesk-ofl.txt", "spacemono-ofl.txt" })
                 {
-                    var resource = W.Application.GetResourceStream(new Uri("pack://application:,,,/MonitorShade;component/fonts/" + name));
+                    var resource = W.Application.GetResourceStream(new Uri("pack://application:,,,/fonts/" + name));
                     if (resource != null) using (var reader = new StreamReader(resource.Stream)) licenses += reader.ReadToEnd() + Environment.NewLine + Environment.NewLine;
                 }
                 Find<C.TextBlock>("FontLicenses").Text = licenses;
@@ -382,20 +391,31 @@ namespace MonitorShade
             UiText.Language = appearance.Language;
             LocalizeTray();
             var mode = Find<C.ComboBox>("AppearanceMode");
-            mode.ItemsSource = new[] { "시간에 따라 자동", "아침 · 09:00", "낮 · 14:00", "저녁 · 20:00", "밤 · 00:00" };
-            string[] values = { "Auto", "Morning", "Day", "Evening", "Night" };
-            mode.SelectedIndex = Array.IndexOf(values, appearance.Theme);
+            bool legacyAppearance = backdrop != null;
+            mode.ItemsSource = legacyAppearance
+                ? new[] { "시간에 따라 자동", "아침 · 09:00", "낮 · 14:00", "저녁 · 20:00", "밤 · 00:00", "Windows 설정 따르기" }
+                : new[] { "Windows 설정 따르기", "흰색", "검정", "시간에 따라 자동" };
+            string[] values = legacyAppearance
+                ? new[] { "Auto", "Morning", "Day", "Evening", "Night", "System" }
+                : new[] { "System", "Morning", "Night", "Auto" };
+            string selected = appearance.Theme;
+            if (!legacyAppearance && selected == "Day") selected = "Morning";
+            if (!legacyAppearance && selected == "Evening") selected = "Night";
+            mode.SelectedIndex = Array.IndexOf(values, selected);
             Find<C.CheckBox>("UseBackdrop").IsChecked = appearance.Blur;
             var koreanFont = Find<C.ComboBox>("KoreanFont");
-            koreanFont.ItemsSource = new[] { "맑은 고딕 · Windows", "Pretendard · 기본" };
-            koreanFont.SelectedIndex = appearance.KoreanFont == "Pretendard" ? 1 : 0;
+            koreanFont.ItemsSource = legacyAppearance
+                ? new[] { "맑은 고딕 · Windows", "Pretendard" }
+                : new[] { "맑은 고딕 · Windows", "Pretendard", "SUIT · 기본" };
+            string[] fonts = { "MalgunGothic", "Pretendard", "SUIT" };
+            koreanFont.SelectedIndex = legacyAppearance && appearance.KoreanFont == "SUIT" ? 1 : Array.IndexOf(fonts, appearance.KoreanFont);
             Action save = delegate
             {
                 appearance.Language = language.SelectedIndex == 1 ? "EN" : "KO";
                 UiText.Language = appearance.Language; LocalizeTray();
                 appearance.Theme = values[Math.Max(0, mode.SelectedIndex)];
                 appearance.Blur = Find<C.CheckBox>("UseBackdrop").IsChecked == true;
-                appearance.KoreanFont = koreanFont.SelectedIndex == 1 ? "Pretendard" : "MalgunGothic";
+                appearance.KoreanFont = fonts[Math.Max(0, koreanFont.SelectedIndex)];
                 previewHour = null; ApplyTheme(null);
                 if (preview) return;
                 try { var saved = Preferences.Read(preferencesPath); saved.Appearance = appearance; saved.Write(preferencesPath); }
@@ -407,13 +427,30 @@ namespace MonitorShade
             Find<C.CheckBox>("UseBackdrop").Checked += delegate { save(); };
             Find<C.CheckBox>("UseBackdrop").Unchecked += delegate { save(); };
         }
+        private DayPalette CurrentPalette(bool? forceDark, DateTime now, out double hour)
+        {
+            hour = forceDark.HasValue ? (forceDark.Value ? 20 : 9) : previewHour ?? appearance.Hour(now);
+            var timedPalette = DayPalette.At(hour);
+            bool light = !forceDark.HasValue && !previewHour.HasValue && appearance.Theme == "System"
+                ? AppearancePreferences.SystemLight() : timedPalette.Light;
+            return backdrop != null ? timedPalette : DayPalette.Monochrome(light);
+        }
+        private bool CurrentLightTheme()
+        {
+            double hour;
+            return CurrentPalette(null, DateTime.Now, out hour).Light;
+        }
         private void ApplyTheme(bool? forceDark)
         {
-            double hour = forceDark.HasValue ? (forceDark.Value ? 20 : 9) : previewHour ?? appearance.Hour(DateTime.Now);
-            DayPalette p = DayPalette.At(hour); dark = !p.Light;
+            double hour;
+            var p = CurrentPalette(forceDark, DateTime.Now, out hour);
+            dark = !p.Light;
+            if (brightnessPage != null) brightnessPage.SetToastTheme(p.Light);
+            if (tray != null) ApplyTrayTheme(p.Light);
+            if (webUi != null) webUi.ApplyFallbackTheme(p.Light, appearance.KoreanFont);
             bool composed = backdrop != null && backdrop.Apply(appearance.Blur, dark);
             SetBackdropFrame(appearance.Blur && !composed && DesktopBackdrop.TransparencyEnabled);
-            bool nativeGlass = IsHandleCreated && DesktopBackdrop.Apply(Handle, appearance.Blur && !composed, dark);
+            bool nativeGlass = IsHandleCreated && DesktopBackdrop.Apply(Handle, appearance.Blur && !composed, dark, backdrop == null);
             bool glass = composed || nativeGlass;
             if (backdrop != null) TextPresentation.Apply(backdrop.Root, glass, composed);
             string[] names = { "Page", "Card", "CardTop", "Map", "Input", "Stroke", "Text", "Muted", "Accent", "AccentText", "Hover", "Monitor", "Selection", "Soft", "TextSurface" };
@@ -468,7 +505,7 @@ namespace MonitorShade
         private string[] CurrentDevices() { return displays.SelectedItems.Cast<DisplayChoice>().Select(c => c.Screen.DeviceName).ToArray(); }
         private void RefreshDisplays(bool force = false)
         {
-            connectedDisplays = ConnectedDisplay.Read();
+            connectedDisplays = preview ? PreviewDisplays() : ConnectedDisplay.Read();
             string[] keep = displaySelection.Resolve(connectedDisplays).Select(d => d.DeviceName).ToArray();
             disconnectedCount = displaySelection.Count - keep.Length;
             string key = string.Join(";", connectedDisplays.OrderBy(d => d.DeviceName).Select(d => d.DeviceName + "|" + d.MonitorId + "|" + d.Bounds + "|" + d.Primary));
@@ -491,6 +528,13 @@ namespace MonitorShade
             finally { refreshingDisplays = false; }
             UpdateDisplay();
             if (manualShade != null) manualShade.RefreshTargets();
+        }
+        private static ConnectedDisplay[] PreviewDisplays()
+        {
+            return new[] {
+                new ConnectedDisplay { DeviceName = "DISPLAY1", MonitorId = "preview-1", Bounds = new Rectangle(0, 0, 3840, 2160), Primary = true },
+                new ConnectedDisplay { DeviceName = "DISPLAY5", MonitorId = "preview-2", Bounds = new Rectangle(-2160, -420, 2160, 3840) }
+            };
         }
         private void UpdateDisplay()
         {
@@ -559,7 +603,7 @@ namespace MonitorShade
             if (manualShade != null) manualShade.Controller.Clear();
             watcher.Stop(); status.Text = message;
             if (pauseItem != null) pauseItem.Text = UiText.Translate("감시 시작 / 다시 시작");
-            if (tray != null) tray.Text = UiText.Translate("MonitorShade · 일시정지");
+            if (tray != null) tray.Text = Program.ProductName + " · " + UiText.Translate("일시정지");
         }
         private void Diagnose()
         {
@@ -600,10 +644,10 @@ namespace MonitorShade
             if (displayRecovery.Enabled && disconnectedCount > 0) status.Text = active + "대 감시 · " + disconnectedCount + "대 연결 대기";
             if (watchEnabled && displaySelection.Count == 0) status.Text = "모니터를 선택하세요.";
             if (!watchEnabled) status.Text = "자동 감시 꺼짐";
-            tray.Text = UiText.Translate("MonitorShade · " + active + "대 감시" + (waiting > 0 ? " · " + waiting + "대 대기" : ""));
-            if (displayRecovery.Enabled && disconnectedCount > 0) tray.Text = UiText.Translate("MonitorShade · " + status.Text);
+            tray.Text = Program.ProductName + " · " + UiText.Translate(active + "대 감시" + (waiting > 0 ? " · " + waiting + "대 대기" : ""));
+            if (displayRecovery.Enabled && disconnectedCount > 0) tray.Text = Program.ProductName + " · " + UiText.Translate(status.Text);
             pauseItem.Text = UiText.Translate(watchEnabled ? "감시 일시정지" : "감시 시작 / 다시 시작");
-            if (manualShade.Controller.Count > 0) { status.Text = manualShade.Controller.Count + "대 강제 가림 중"; tray.Text = UiText.Translate("MonitorShade · " + status.Text); }
+            if (manualShade.Controller.Count > 0) { status.Text = manualShade.Controller.Count + "대 강제 가림 중"; tray.Text = Program.ProductName + " · " + UiText.Translate(status.Text); }
         }
         private void DisplayChanged(object sender, EventArgs e)
         {
@@ -753,7 +797,7 @@ namespace MonitorShade
             Action<bool, string> check = delegate(bool valid, string name) { if (!valid) throw new Exception("FAIL: " + name); results.Add("PASS: " + name); };
             try
             {
-                check(Text == "MonitorShade", "Title is MonitorShade only");
+                check(Text == Program.ProductName, "The native window uses the product name");
                 check(StartupRegistration.Command(@"C:\Apps With Spaces\MonitorShade.exe") == "\"C:\\Apps With Spaces\\MonitorShade.exe\" --autostart", "Startup command quotes executable path and includes autostart flag");
                 check(StartupRegistration.FindTarget("") == null && StartupRegistration.FindTarget("missing-display") == null, "Automatic startup never falls back to a different monitor");
                 check(autoStart != null, "Login startup can be enabled and disabled in settings");

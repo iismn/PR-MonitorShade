@@ -12,15 +12,16 @@ using System.Xml.Serialization;
 using Microsoft.Win32;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: System.Reflection.AssemblyTitle("MonitorShade")]
-[assembly: System.Reflection.AssemblyCopyright("© iismn · iismn.ws@gmail.com")]
-[assembly: System.Reflection.AssemblyVersion("1.18.17.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.18.17.0")]
+[assembly: System.Reflection.AssemblyTitle(MonitorShade.Program.ProductName)]
+[assembly: System.Reflection.AssemblyProduct(MonitorShade.Program.ProductName)]
+[assembly: System.Reflection.AssemblyVersion("1.20.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.20.4.0")]
 
 namespace MonitorShade
 {
     internal static class Program
     {
+        internal const string ProductName = "Display Manager.";
         [STAThread]
         private static int Main(string[] args)
         {
@@ -30,7 +31,7 @@ namespace MonitorShade
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static int Run(string[] args)
         {
-            bool automatic = !args.Contains("--settings");
+            bool automatic = args.Contains("--autostart") && !args.Contains("--settings");
             Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -107,7 +108,7 @@ namespace MonitorShade
                 }
                 if (Environment.OSVersion.Version.Build < 19041)
                 {
-                    MessageBox.Show("Windows 10 버전 2004 이상 또는 Windows 11이 필요합니다.", "MonitorShade");
+                    MessageBox.Show("Windows 10 버전 2004 이상 또는 Windows 11이 필요합니다.", ProductName);
                     return 1;
                 }
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -117,11 +118,11 @@ namespace MonitorShade
                     Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs e)
                     {
                         form.Pause("오류로 감시를 중지했습니다.");
-                        MessageBox.Show(UiText.Translate(e.Exception.Message), UiText.Translate("MonitorShade 오류"));
+                        MessageBox.Show(UiText.Translate(e.Exception.Message), ProductName);
                     };
                     application.SessionEnding += delegate { form.AllowSystemExit(); };
                     application.DispatcherUnhandledException += delegate(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
-                    { form.Pause("오류로 감시를 중지했습니다."); MessageBox.Show(UiText.Translate(e.Exception.Message), UiText.Translate("MonitorShade 오류")); e.Handled = true; };
+                    { form.Pause("오류로 감시를 중지했습니다."); MessageBox.Show(UiText.Translate(e.Exception.Message), ProductName); e.Handled = true; };
                     form.Closed += delegate { application.Shutdown(); };
                     if (!automatic) form.Show();
                     application.Run();

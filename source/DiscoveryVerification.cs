@@ -65,12 +65,21 @@ namespace MonitorShade
             var first = discoveryPreviewBackup[0];
             var second = new DdcMonitor { Id = "new-monitor", Device = "DISPLAY9", Name = "External display", X = -1920,
                 Width = 1920, Height = 1080, Current = 42, Maximum = 100, Supported = stage == 2, Status = stage == 2 ? "" : BrightnessDiscovery.Unavailable };
-            if (stage == 4) {
+            if (stage == 3) { SetSnapshot(discoveryPreviewBackup); discoveryPreviewBackup = null; }
+            else if (stage == 4) SetSnapshot(new DdcMonitor[0]);
+            else if (stage == 6)
+            {
                 var panel = new DdcMonitor { Id = "preview-panel", Name = "Internal display", Device = "DISPLAY7",
                     BuiltIn = true, Primary = true, Width = 1920, Height = 1200, Supported = true, Current = 44, Maximum = 100 };
                 SetSnapshot(new[] { panel });
             }
-            else if (stage == 3) { SetSnapshot(discoveryPreviewBackup); discoveryPreviewBackup = null; }
+            else if (stage == 5)
+            {
+                second.Supported = true; second.Status = "";
+                second.Name = "외장 디스플레이 · Studio Display UltraWide Color Reference 3840 × 2160 · " +
+                    "MODELWITHANUNBROKENIDENTIFIER0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+                SetSnapshot(new[] { first, second });
+            }
             else SetSnapshot(stage == 0 ? new[] { first } : new[] { first, second });
         }
     }

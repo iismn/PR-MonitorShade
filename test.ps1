@@ -1,7 +1,7 @@
 param([switch]$IncludeUi, [string]$ExecutablePath)
 
 $ErrorActionPreference = 'Stop'
-$executable = Join-Path $PSScriptRoot 'MonitorShade.exe'
+$executable = Join-Path $PSScriptRoot 'Display Manager.exe'
 if ($ExecutablePath) { $executable = [IO.Path]::GetFullPath($ExecutablePath) }
 if (-not (Test-Path -LiteralPath $executable)) {
     throw 'Build first: powershell -NoProfile -ExecutionPolicy Bypass -File .\source\build.ps1'

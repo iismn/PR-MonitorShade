@@ -43,6 +43,11 @@ namespace MonitorShade
         internal bool WindowsBrightnessEnabled { get { return settings.WindowsBrightnessEnabled; } }
         private int deviceGeneration;
         private BrightnessToast toast;
+        internal Func<bool> ToastUsesLightTheme;
+        internal void SetToastTheme(bool light)
+        {
+            if (toast != null) toast.ApplyPalette(NativePalette.Resolve(light));
+        }
         internal event Action BindingChanged;
         internal Func<BrightnessBinding, string> ValidateBinding;
         internal BrightnessBinding ConfiguredBinding { get { return new BrightnessBinding(settings.HotkeysEnabled, settings.Modifier, settings.DownKey, settings.UpKey); } }
@@ -351,6 +356,7 @@ namespace MonitorShade
         {
             if (preview || disposed) return;
             if (toast == null) toast = new BrightnessToast();
+            SetToastTheme(ToastUsesLightTheme != null && ToastUsesLightTheme());
             toast.Display(UiText.Translate(title), UiText.Translate(value));
         }
         private void SetSnapshot(DdcMonitor[] values)
@@ -476,13 +482,23 @@ namespace MonitorShade
         private const TextFormatFlags TextFlags = TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
         private string heading = "", value = "";
         private Font headingFont, valueFont;
+        private NativePalette palette;
         private Rectangle headingBounds, valueBounds, workArea;
         private bool arranging;
         private readonly Timer hide = new Timer { Interval = 1600 };
-        internal BrightnessToast() : base(new Rectangle(0, 0, 340, 78), Color.FromArgb(32, 32, 32))
+        internal BrightnessToast() : base(new Rectangle(0, 0, 340, 78), Color.Black)
         {
             DoubleBuffered = true;
+            ApplyPalette(NativePalette.Resolve(false));
             hide.Tick += delegate { Hide(); hide.Stop(); };
+        }
+        internal void ApplyPalette(NativePalette next)
+        {
+            if (palette != null && palette.Background == next.Background && palette.Text == next.Text &&
+                palette.Muted == next.Muted && palette.Focus == next.Focus) return;
+            palette = next;
+            BackColor = next.Background;
+            Invalidate();
         }
         internal void Display(string heading, string value)
         {
@@ -532,8 +548,10 @@ namespace MonitorShade
         {
             base.OnPaint(e);
             if (headingFont == null) return;
-            TextRenderer.DrawText(e.Graphics, heading, headingFont, headingBounds, Color.White, BackColor, TextFlags);
-            TextRenderer.DrawText(e.Graphics, value, valueFont, valueBounds, Color.FromArgb(96, 205, 255), BackColor, TextFlags);
+            using (var border = new Pen(palette.Focus))
+                e.Graphics.DrawRectangle(border, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            TextRenderer.DrawText(e.Graphics, heading, headingFont, headingBounds, palette.Text, BackColor, TextFlags);
+            TextRenderer.DrawText(e.Graphics, value, valueFont, valueBounds, palette.Muted, BackColor, TextFlags);
         }
         protected override void WndProc(ref Message m)
         {

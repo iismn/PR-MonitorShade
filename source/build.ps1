@@ -15,7 +15,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $webSdk 'lib\net462\Microsoft.Web.We
     if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '56F7F4B8BF9AEE4B8EFEFBBDD4F67D5F74EBD1B100ED0806DA71BF76AF481AA9') { throw 'WebView2 SDK checksum mismatch.' }
     Expand-Archive -LiteralPath $archive -DestinationPath $webSdk -Force
 }
-$fontResources = Join-Path $resourceDirectory 'MonitorShade.g.resources'
+$fontResources = Join-Path $resourceDirectory 'Display Manager.g.resources'
 $writer = New-Object System.Resources.ResourceWriter($fontResources)
 try {
     Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'fonts') -File | ForEach-Object {
@@ -32,14 +32,15 @@ foreach ($facade in @('System.Runtime','System.Threading.Tasks','System.Runtime.
     $references += (Get-ChildItem -LiteralPath "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\$facade" -Filter '*.dll' -Recurse | Select-Object -First 1).FullName
 }
 $references += @('Windows.Foundation','Windows.Graphics','Windows.Storage','Windows.UI') | ForEach-Object { "$env:WINDIR\System32\WinMetadata\$_.winmd" }
-$arguments = @('/nologo','/target:winexe','/platform:x64','/optimize+','/unsafe+','/codepage:65001',"/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\app.ico","/out:$destination\MonitorShade.exe", "/resource:$PSScriptRoot\Settings.xaml,MonitorShade.Settings.xaml")
+$executable = Join-Path $destination 'Display Manager.exe'
+$arguments = @('/nologo','/target:winexe','/platform:x64','/optimize+','/unsafe+','/codepage:65001',"/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\app.ico","/out:$executable", "/resource:$PSScriptRoot\Settings.xaml,MonitorShade.Settings.xaml")
 $arguments += $references | ForEach-Object { '/reference:' + $_ }
 $arguments += @("$PSScriptRoot\MonitorShade.cs", "$PSScriptRoot\SettingsForm.cs", "$PSScriptRoot\WindowLayout.cs", "$PSScriptRoot\LayoutVerification.cs", "$PSScriptRoot\Ddc.cs", "$PSScriptRoot\BrightnessKeys.cs", "$PSScriptRoot\BrightnessPage.cs", "$PSScriptRoot\BrightnessVerification.cs")
 $arguments += @("$PSScriptRoot\DesktopRecovery.cs", "$PSScriptRoot\RecoveryVerification.cs")
 $arguments += @("$PSScriptRoot\WallpaperRegions.cs", "$PSScriptRoot\WallpaperVerification.cs")
 $arguments += @("$PSScriptRoot\BrightnessSync.cs", "$PSScriptRoot\ManualShade.cs", "$PSScriptRoot\ManualShadeVerification.cs")
 $arguments += @("$PSScriptRoot\DisplayKind.cs", "$PSScriptRoot\DisplayRecovery.cs", "$PSScriptRoot\DisplayRecoveryVerification.cs")
-$arguments += @("$PSScriptRoot\SettingsWindow.cs", "$PSScriptRoot\Appearance.cs", "$PSScriptRoot\BrightnessControls.cs", "$PSScriptRoot\AppearanceVerification.cs", "/resource:$fontResources,MonitorShade.g.resources")
+$arguments += @("$PSScriptRoot\SettingsWindow.cs", "$PSScriptRoot\Appearance.cs", "$PSScriptRoot\BrightnessControls.cs", "$PSScriptRoot\AppearanceVerification.cs", "/resource:$fontResources,Display Manager.g.resources")
 $arguments += @('UiMotion.cs', 'LayoutBindings.cs', 'UiText.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $arguments += Join-Path $PSScriptRoot 'BrightnessToastVerification.cs'
 $arguments += Join-Path $PSScriptRoot 'AutoProtection.cs'
@@ -58,8 +59,8 @@ $arguments += @("$PSScriptRoot\BackdropCapture.cs", "$PSScriptRoot\CompositedBac
 $arguments += @('WebRuntime.cs', 'WebUi.cs', 'WebSettings.cs', 'WebUiVerification.cs', 'WebLiveVerification.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 foreach ($name in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll')) { $arguments += "/resource:$webSdk\lib\net462\$name,MonitorShade.WebRuntime.$name" }
 $arguments += "/resource:$webSdk\runtimes\win-x64\native\WebView2Loader.dll,MonitorShade.WebRuntime.WebView2Loader.dll"
-foreach ($name in @('index.html','app.css','app.js','devices.js','brightness.css')) { $arguments += "/resource:$PSScriptRoot\web\$name,MonitorShade.Web.$name" }
+foreach ($name in @('index.html','app.css','app.js','app-icon.png')) { $arguments += "/resource:$PSScriptRoot\web\$name,MonitorShade.Web.$name" }
 foreach ($name in @('WebView2-LICENSE.txt','WebView2-NOTICE.txt')) { $arguments += "/resource:$PSScriptRoot\licenses\$name,MonitorShade.Licenses.$name" }
 & $compiler $arguments
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-Write-Output "Built: $destination\MonitorShade.exe"
+Write-Output "Built: $executable"

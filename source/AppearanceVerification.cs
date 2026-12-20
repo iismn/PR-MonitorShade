@@ -43,16 +43,16 @@ namespace MonitorShade
                 UiText.Language = "KO"; check(UiText.Translate("밝기 동기화") == "밝기 동기화", "Korean messages remain unchanged");
                 check(preferences.Blur && preferences.Hour(new DateTime(2026, 10, 21, 9, 30, 0)) == 9.5, "New settings use local system time and enable backdrop by default");
                 preferences.Theme = "Evening"; check(preferences.Hour(DateTime.MinValue) == 20, "Fixed evening palette does not depend on current time");
-                preferences.Theme = "invalid"; preferences.Normalize(); check(preferences.Theme == "Auto", "Unknown theme settings safely normalize");
-                check(preferences.KoreanFont == "Pretendard", "New settings use the Pretendard design font");
+                preferences.Theme = "invalid"; preferences.Normalize(); check(preferences.Theme == "System", "Unknown theme settings fall back to Windows");
+                check(preferences.KoreanFont == "SUIT", "New settings use SUIT for Korean");
                 preferences.KoreanFont = "MalgunGothic"; preferences.Normalize(); check(preferences.KoreanFont == "MalgunGothic", "Windows font remains an explicit alternative");
-                preferences.KoreanFont = "invalid"; preferences.Normalize(); check(preferences.KoreanFont == "Pretendard", "Unknown Korean font settings safely normalize");
+                preferences.KoreanFont = "invalid"; preferences.Normalize(); check(preferences.KoreanFont == "SUIT", "Unknown Korean font settings safely normalize");
                 string settingsPath = path + ".settings.xml";
                 try
                 {
                     File.WriteAllText(settingsPath, "<Preferences><WaitValue>30</WaitValue><Minutes>false</Minutes></Preferences>");
-                    var restored = Preferences.Read(settingsPath); check(restored.WaitValue == 30 && restored.Appearance.Blur && restored.Appearance.Theme == "Auto", "Version 1.10 settings migrate without losing protection delay");
-                    check(restored.Appearance.KoreanFont == "Pretendard", "Older settings without a font choice adopt the Pretendard design font");
+                    var restored = Preferences.Read(settingsPath); check(restored.WaitValue == 30 && restored.Appearance.Blur && restored.Appearance.Theme == "System", "Version 1.10 settings migrate without losing protection delay");
+                    check(restored.Appearance.KoreanFont == "SUIT", "Older settings without a font choice adopt SUIT");
                     check(restored.Appearance.Language == "KO", "Existing settings remain Korean after migration");
                     restored.Appearance.Language = "EN";
                     restored.Appearance.Blur = false; restored.Appearance.Theme = "Morning"; restored.Write(settingsPath);
@@ -62,7 +62,7 @@ namespace MonitorShade
                     restored = Preferences.Read(settingsPath); check(restored.Appearance.KoreanFont == "Pretendard" && !restored.Appearance.Blur && restored.WaitValue == 30, "Font selection persists without changing blur or protection settings");
                     File.WriteAllText(settingsPath, "<Preferences><WaitValue>45</WaitValue><Appearance><Blur>true</Blur><Theme>Evening</Theme><KoreanFont>MalgunGothic</KoreanFont><TypographyVersion>2</TypographyVersion></Appearance></Preferences>");
                     restored = Preferences.Read(settingsPath);
-                    check(restored.Appearance.KoreanFont == "Pretendard" && restored.Appearance.TypographyVersion == 3 && restored.Appearance.Blur && restored.Appearance.Theme == "Evening" && restored.WaitValue == 45, "Version 1.15.1 design font is restored once without changing blur, theme or protection settings");
+                    check(restored.Appearance.KoreanFont == "MalgunGothic" && restored.Appearance.TypographyVersion == 4 && restored.Appearance.Blur && restored.Appearance.Theme == "Evening" && restored.WaitValue == 45, "An explicit Windows font and other preferences survive the typography update");
                     restored.Appearance.KoreanFont = "MalgunGothic"; restored.Write(settingsPath);
                     restored = Preferences.Read(settingsPath);
                     check(restored.Appearance.KoreanFont == "MalgunGothic", "Explicit font choices after migration survive restart");
