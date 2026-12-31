@@ -2,6 +2,8 @@
 
 AppKit, SwiftUI and a bundled WebKit settings interface. macOS 14 or later. Apple silicon and Intel executable.
 
+Click the menu bar icon to adjust the built-in screen or supported external displays. Use the group slider to set the same level on selected displays. Right-click or Control-click the icon to open the app menu.
+
 ## Build
 
 Install Xcode 26 or later, or its command-line tools and macOS 26 SDK. From the repository root:

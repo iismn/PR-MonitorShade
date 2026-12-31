@@ -289,8 +289,7 @@ private final class DragArea:NSView {
             guard (1...(minutes ? 1440:86400)).contains(amount) else {messages["Validation"]=minutes ? "1–1440 min":"1–86400 s";return}
             defaults.set(minutes,forKey:"minutes");st.seconds=amount*(minutes ? 60:1);messages["Validation"]=""
         case "BrightnessSync":
-            store.linkedBrightness=on
-            if on {store.levels.align()}
+            store.setBrightnessSync(on)
         case "ManualFirst","ManualSecond":
             guard store.externalMonitors.indices.contains(n) else{return}
             choose[name=="ManualFirst" ? "shadeFirst":"shadeSecond"]=store.externalMonitors[n].stableKey

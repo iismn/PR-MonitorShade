@@ -79,7 +79,10 @@ enum BrightnessRules {
             expired.remove(m.displayID)
         }
         if hotkey, let n=next.first, !store.previewMode {hud.show(n)}
-        if !next.isEmpty { schedule() }
+        if !next.isEmpty {
+            store.objectWillChange.send()
+            schedule()
+        }
     }
     func key(_ direction:Int) {
         let target = defaults.bool(forKey:"pointerBrightness") ? store.monitors.first(where:{$0.displayID==pointerDisplayID()})?.uuid : "master"

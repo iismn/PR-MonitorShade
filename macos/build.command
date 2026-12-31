@@ -9,7 +9,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$build_dir/cache"
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
 architectures=(${=ARCHS:-arm64 x86_64})
 objects=()
-sources=(MonitorShade.swift OLEDProtection.swift ContentChangeMonitor.swift MacIntegration.swift MacConsole.swift MacVerification.swift Compatibility.swift BrightnessControl.swift WebConsole.swift WebTests.swift)
+sources=(MonitorShade.swift OLEDProtection.swift ContentChangeMonitor.swift MacIntegration.swift MacConsole.swift MacVerification.swift Compatibility.swift BrightnessControl.swift MenuBarBrightness.swift WebConsole.swift WebTests.swift)
 frameworks=(-framework WebKit -framework AppKit -framework SwiftUI -framework IOKit -framework CoreGraphics -framework ServiceManagement
             -framework ApplicationServices -framework Carbon -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo)
 mkdir -p "$app/Contents/Helpers"

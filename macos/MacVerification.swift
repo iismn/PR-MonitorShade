@@ -110,6 +110,30 @@ import SwiftUI
         try! environment.write(to:directory.appendingPathComponent("environment.txt"),atomically:true,encoding:.utf8)
         Task { @MainActor in
             var results = [String]()
+            let brightnessStore = MonitorStore(preview: true)
+            brightnessStore.start()
+            let panel = NSHostingController(rootView: MenuBarBrightness(store: brightnessStore, openSettings: {}))
+            let panelView = panel.view
+            let panelSize = panelView.fittingSize
+            precondition(panelSize.width >= 300 && panelSize.height >= 200, "Menu bar brightness panel fits its group and two display rows")
+            panelView.frame = NSRect(origin: .zero, size: panelSize)
+            panelView.layoutSubtreeIfNeeded()
+            if let bitmap = panelView.bitmapImageRepForCachingDisplay(in: panelView.bounds) {
+                panelView.cacheDisplay(in: panelView.bounds, to: bitmap)
+                try! bitmap.representation(using: .png, properties: [:])!.write(to: directory.appendingPathComponent("menu-bar-brightness.png"))
+            } else {
+                fatalError("Cannot render the menu bar brightness panel")
+            }
+            let first = brightnessStore.monitors[0], second = brightnessStore.monitors[1]
+            brightnessStore.levels.adjust(id: "master", value: 65)
+            precondition(brightnessStore.levels.level(first) == 65 && brightnessStore.levels.level(second) == 65)
+            brightnessStore.setBrightnessSync(false)
+            brightnessStore.levels.adjust(id: first.uuid, value: 40)
+            precondition(brightnessStore.levels.level(first) == 40 && brightnessStore.levels.level(second) == 65)
+            brightnessStore.setBrightnessSync(true)
+            precondition(brightnessStore.levels.level(first) == 65 && brightnessStore.levels.level(second) == 65)
+            brightnessStore.levels.stop()
+            results.append("PASS: Menu bar panel renders and its shared brightness controller handles group, independent and re-linked levels")
             var morningSidebar: [Double]?
             for mode in ["morning","evening"] {
                 store.preferences.appearance = mode

@@ -645,6 +645,11 @@ final class MonitorStore: ObservableObject {
     func changeGroupBrightness() {
         levels.adjust(id:"master",value:Int(groupPercent.rounded()))
     }
+    func setBrightnessSync(_ enabled: Bool) {
+        guard linkedBrightness != enabled else { return }
+        linkedBrightness = enabled
+        if enabled { levels.align() }
+    }
     func changeBrightness(_ monitor: Monitor, percent: Int) {
         levels.adjust(id:monitor.uuid,value:percent)
     }
@@ -1132,6 +1137,8 @@ struct SaveProfileView: View {
 final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
     var window: NSWindow!
     var statusItem: NSStatusItem!
+    private let brightnessPopover = NSPopover()
+    private let statusMenu = NSMenu()
     var web: WebConsole!
     var profilesWindow:NSWindow?
     let store = MonitorStore()
@@ -1161,8 +1168,13 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
         }
         window.center()
         statusItem = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName:"display.2",accessibilityDescription:"Monitor Shade")
-        let statusMenu = NSMenu()
+        if let button = statusItem.button {
+            button.image = NSImage(systemSymbolName:"display.2",accessibilityDescription:"Monitor Shade")
+            button.target = self
+            button.action = #selector(statusButtonPressed(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        brightnessPopover.behavior = .transient
         statusMenu.addItem(withTitle:"Monitor Shade 열기",action:#selector(showWindow),keyEquivalent:"").target = self
         statusMenu.addItem(withTitle:"모니터 환경…",action:#selector(showProfiles),keyEquivalent:"").target = self
         statusMenu.addItem(withTitle:"자동 감시 켜기/끄기",action:#selector(toggleWatch),keyEquivalent:"").target = self
@@ -1172,7 +1184,6 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
         statusMenu.addItem(withTitle:"모든 화면 다시 표시",action:#selector(revealScreens),keyEquivalent:"").target = self
         statusMenu.addItem(.separator())
         statusMenu.addItem(withTitle:"종료",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-        statusItem.menu = statusMenu
         store.start()
         integration.showSettings = { [weak self] in self?.showWindow() }
         integration.start()
@@ -1183,7 +1194,26 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
         guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
         return event.paramDescriptor(forKeyword:keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
-    @objc func showWindow() {window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true);web.refresh()}
+    @objc private func statusButtonPressed(_ button: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true) {
+            brightnessPopover.performClose(nil)
+            statusMenu.popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: button.bounds.minY), in: button)
+            return
+        }
+        if brightnessPopover.isShown {
+            brightnessPopover.performClose(nil)
+        } else {
+            let controller = NSHostingController(rootView: MenuBarBrightness(store: store) { [weak self] in
+                self?.showWindow()
+                self?.web.navigate("Brightness")
+            })
+            brightnessPopover.contentViewController = controller
+            brightnessPopover.contentSize = controller.view.fittingSize
+            brightnessPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+    }
+    @objc func showWindow() {brightnessPopover.performClose(nil);window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true);web.refresh()}
     @objc func showProfiles() {
         store.preferences.page = .displays
         if profilesWindow==nil {
@@ -1200,7 +1230,7 @@ final class AppDelegate: NSObject,NSApplicationDelegate,NSWindowDelegate {
     @objc func settings() { showWindow(); web.navigate("General") }
     @objc func restore() { store.restoreNow() }
     @objc func revealScreens() { store.oled.revealAll() }
-    func applicationWillTerminate(_ notification: Notification) { integration.stop(); store.oled.stop(); store.levels.stop() }
+    func applicationWillTerminate(_ notification: Notification) { brightnessPopover.close(); integration.stop(); store.oled.stop(); store.levels.stop() }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool) -> Bool { showWindow(); return true }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { false }
 }
