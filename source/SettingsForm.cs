@@ -83,6 +83,7 @@ namespace MonitorShade
         private string[] savedStartupTargets;
         private int startupAttempts;
         private readonly NotifyIcon tray;
+        private TrayBrightness trayBrightness;
         private readonly ToolStripMenuItem pauseItem;
         private bool exiting, hotkey, settingsHotkey, diagnosing, dark;
         private bool sessionBlocked, powerBlocked;
@@ -199,6 +200,18 @@ namespace MonitorShade
             tray = new NotifyIcon { Icon = trayIcon, Text = Program.ProductName, ContextMenuStrip = menu, Visible = !preview };
             ApplyTrayTheme(!dark);
             menu.Opening += delegate { ApplyTrayTheme(CurrentLightTheme()); };
+            tray.MouseClick += async delegate(object sender, MouseEventArgs e) {
+                if (e.Button != MouseButtons.Left || e.Clicks > 1 || exiting || diagnosing || SystemSuspended || !DesktopAccess.Available()) return;
+                if (trayBrightness == null)
+                {
+                    trayBrightness = new TrayBrightness(brightnessPage, OpenSettings);
+                    brightnessPage.TrayBrightnessVisible = () => trayBrightness.IsVisible;
+                }
+                if (trayBrightness.IsVisible) { trayBrightness.Hide(); return; }
+                trayBrightness.ApplyAppearance(CurrentLightTheme(), appearance.KoreanFont);
+                trayBrightness.ShowNear(System.Windows.Forms.Cursor.Position);
+                await brightnessPage.RefreshTray();
+            };
             tray.DoubleClick += delegate { OpenSettings(); };
             arranger.Failed += delegate(string reason) { Find<C.TextBlock>("LayoutStatus").Text = reason; tray.ShowBalloonTip(3000, Program.ProductName, UiText.Translate(reason), ToolTipIcon.Info); };
             watcher.StateChanged += UpdateWatchingStatus;
@@ -447,6 +460,7 @@ namespace MonitorShade
             dark = !p.Light;
             if (brightnessPage != null) brightnessPage.SetToastTheme(p.Light);
             if (tray != null) ApplyTrayTheme(p.Light);
+            if (trayBrightness != null && trayBrightness.IsVisible) trayBrightness.ApplyAppearance(p.Light, appearance.KoreanFont);
             if (webUi != null) webUi.ApplyFallbackTheme(p.Light, appearance.KoreanFont);
             bool composed = backdrop != null && backdrop.Apply(appearance.Blur, dark);
             SetBackdropFrame(appearance.Blur && !composed && DesktopBackdrop.TransparencyEnabled);
@@ -635,7 +649,24 @@ namespace MonitorShade
             finally { diagnosing = false; SetLayoutHook(); if (resume) { SetWatchIntent(true); CommitProtectionChanges(); } Show(); Activate(); }
         }
         private void Toggle() { ChangeMonitoring(!watchEnabled && manualShade.Controller.Count == 0); }
-        private void OpenSettings() { Show(); WindowState = W.WindowState.Normal; Activate(); }
+        private void OpenSettings()
+        {
+            if (trayBrightness != null && trayBrightness.IsVisible) trayBrightness.Hide();
+            Show(); WindowState = W.WindowState.Normal; Activate();
+        }
+        internal void VerifyTrayBrightness(Action<bool, string> check)
+        {
+            var verifier = new TrayBrightness(brightnessPage, delegate { });
+            try { verifier.Verify(check); }
+            finally { verifier.Close(); }
+            var screen = new Rectangle(-1920, 0, 1920, 1080);
+            var bottom = new Rectangle(-1920, 0, 1920, 1032);
+            var top = new Rectangle(-1920, 48, 1920, 1032);
+            var size = new Size(528, 410);
+            check(bottom.Contains(TrayBrightness.Place(new Point(-14, 1060), screen, bottom, size, 12)) &&
+                top.Contains(TrayBrightness.Place(new Point(-14, 24), screen, top, size, 12)),
+                "Scaled tray panel fits above or below the taskbar on a secondary monitor");
+        }
         private void Dispatch(Action action) { if (!IsDisposed && IsHandleCreated) try { BeginInvoke(action); } catch (InvalidOperationException) { } }
         private void UpdateWatchingStatus()
         {
@@ -653,6 +684,7 @@ namespace MonitorShade
         {
             Dispatch(delegate
             {
+                if (trayBrightness != null && trayBrightness.IsVisible) trayBrightness.Hide();
                 arranger.Reset(); brightnessPage.Invalidate(); manualShade.Controller.Clear(); manualShade.RefreshTargets();
                 ReconcileDisplays();
             });
@@ -705,7 +737,10 @@ namespace MonitorShade
         }
         private void ApplySystemSuspension()
         {
-            if (SystemSuspended) manualShade.Controller.Clear();
+            if (SystemSuspended) {
+                manualShade.Controller.Clear();
+                if (trayBrightness != null && trayBrightness.IsVisible) trayBrightness.Hide();
+            }
             watcher.Suspend(SystemSuspended);
             brightnessPage.Suspend(SystemSuspended); brightnessPage.Invalidate();
             if (SystemSuspended) { arranger.Reset(); SetLayoutHook(); }
@@ -758,6 +793,7 @@ namespace MonitorShade
                 watcher.Dispose();
                 StopDisplayKeys();
                 if (layoutHook != null) layoutHook.Dispose();
+                if (trayBrightness != null) trayBrightness.Close();
                 if (brightnessPage != null) brightnessPage.Dispose();
                 if (pageTransition != null) pageTransition.Dispose();
                 if (backdrop != null) backdrop.Dispose();

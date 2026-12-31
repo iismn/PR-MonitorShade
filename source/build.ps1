@@ -42,6 +42,7 @@ $arguments += @("$PSScriptRoot\BrightnessSync.cs", "$PSScriptRoot\ManualShade.cs
 $arguments += @("$PSScriptRoot\DisplayKind.cs", "$PSScriptRoot\DisplayRecovery.cs", "$PSScriptRoot\DisplayRecoveryVerification.cs")
 $arguments += @("$PSScriptRoot\SettingsWindow.cs", "$PSScriptRoot\Appearance.cs", "$PSScriptRoot\BrightnessControls.cs", "$PSScriptRoot\AppearanceVerification.cs", "/resource:$fontResources,Display Manager.g.resources")
 $arguments += @('UiMotion.cs', 'LayoutBindings.cs', 'UiText.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$arguments += @("$PSScriptRoot\TrayBrightness.cs", "/resource:$PSScriptRoot\TrayBrightness.xaml,MonitorShade.TrayBrightness.xaml")
 $arguments += Join-Path $PSScriptRoot 'BrightnessToastVerification.cs'
 $arguments += Join-Path $PSScriptRoot 'AutoProtection.cs'
 $arguments += Join-Path $PSScriptRoot 'AutoProtectionVerification.cs'

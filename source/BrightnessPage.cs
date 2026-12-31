@@ -12,6 +12,16 @@ using M = System.Windows.Media;
 
 namespace MonitorShade
 {
+    internal sealed class BrightnessReadout
+    {
+        internal string Id, Device, Name, Status;
+        internal bool Primary, Laptop, Supported, Selected, CanAdjust;
+        internal int Width, Height, X, Y;
+        internal int Percent;
+        internal float PeakNits, FullFrameNits;
+        internal string Capabilities;
+    }
+
     internal sealed partial class BrightnessPage : IDisposable
     {
         private sealed class Card
@@ -44,6 +54,27 @@ namespace MonitorShade
         private int deviceGeneration;
         private BrightnessToast toast;
         internal Func<bool> ToastUsesLightTheme;
+        internal Func<bool> TrayBrightnessVisible;
+        internal event Action BrightnessChanged;
+        internal bool TraySyncEnabled
+        {
+            get { return settings.SyncEnabled; }
+            set { Find<C.CheckBox>("BrightnessSync").IsChecked = value; }
+        }
+        internal string TrayStatus
+        {
+            get
+            {
+                var label = Find<C.TextBlock>("BrightnessStatus");
+                if (!string.IsNullOrEmpty(label.Text)) return label.Text;
+                if (monitors.Length > 0) return "";
+                return busy ? "모니터를 불러오는 중…" : "연결된 모니터가 없습니다.";
+            }
+        }
+        internal async Task RefreshTray()
+        {
+            if (monitors.Length == 0 || monitors.Any(m => !m.Supported)) await Refresh(false, true);
+        }
         internal void SetToastTheme(bool light)
         {
             if (toast != null) toast.ApplyPalette(NativePalette.Resolve(light));
@@ -90,15 +121,24 @@ namespace MonitorShade
             });
         }
         private T Find<T>(string name) where T : class { return (T)ui.FindName(name); }
+        internal BrightnessReadout[] Readouts()
+        {
+            return monitors.OrderBy(m => m.X).ThenBy(m => m.Y).Select(m => new BrightnessReadout {
+                Id = m.Id, Name = m.Name, Device = m.Device, Primary = m.Primary, Laptop = m.BuiltIn,
+                Width = m.Width, Height = m.Height, X = m.X, Y = m.Y,
+                Supported = m.Supported, Selected = IsSelected(m.Id), CanAdjust = m.Supported && !suspended && !idleClosing,
+                Percent = desired.ContainsKey(m.Id) ? desired[m.Id] : m.Percent,
+                Status = cards.ContainsKey(m.Id) ? cards[m.Id].Status.Text : m.Status,
+                Capabilities = m.Capabilities, PeakNits = m.PeakNits, FullFrameNits = m.FullFrameNits
+            }).ToArray();
+        }
         internal object WebSnapshot()
         {
-            return monitors.OrderBy(m => m.X).ThenBy(m => m.Y).Select(m => new {
-                id = m.Id, name = m.Name, device = m.Device, primary = m.Primary, laptop = m.BuiltIn,
+            return Readouts().Select(m => new {
+                id = m.Id, name = m.Name, device = m.Device, primary = m.Primary, laptop = m.Laptop,
                 width = m.Width, height = m.Height, x = m.X, y = m.Y,
-                supported = m.Supported, selected = IsSelected(m.Id),
-                percent = desired.ContainsKey(m.Id) ? desired[m.Id] : m.Percent,
-                status = cards.ContainsKey(m.Id) ? cards[m.Id].Status.Text : m.Status,
-                capabilities = m.Capabilities, peakNits = m.PeakNits, fullFrameNits = m.FullFrameNits
+                supported = m.Supported, selected = m.Selected, percent = m.Percent,
+                status = m.Status, capabilities = m.Capabilities, peakNits = m.PeakNits, fullFrameNits = m.FullFrameNits
             }).ToArray();
         }
         internal void WebBrightness(string id, int percent, bool step)
@@ -114,6 +154,7 @@ namespace MonitorShade
         {
             var label = Find<C.TextBlock>(help ? "DdcStatus" : "BrightnessStatus");
             label.Text = text; label.Visibility = string.IsNullOrEmpty(text) ? W.Visibility.Collapsed : W.Visibility.Visible;
+            if (!help && BrightnessChanged != null) BrightnessChanged();
         }
         private void ShortcutMessage(string text)
         {
@@ -261,6 +302,7 @@ namespace MonitorShade
             if (targets.Length == 0) Find<AnimatedPercent>("MasterPercent").Clear();
             Find<C.TextBlock>("MasterHeading").Text = settings.SyncEnabled ? "함께 조절" : "전체 조절";
             updatingMaster = false;
+            if (BrightnessChanged != null) BrightnessChanged();
         }
         private MonitorBrightnessPreference[] GroupPreferences()
         {
@@ -339,7 +381,8 @@ namespace MonitorShade
                 Message(message);
                 SaveBrightnessTargets();
                 // Windows already displays its own live flyout. Never replay a stale value.
-                if (pending.Count == 0 && ((!fromWindows && !startupOnly) || verified != batch.Length))
+                if (pending.Count == 0 && (verified != batch.Length ||
+                    (!fromWindows && !startupOnly && (TrayBrightnessVisible == null || !TrayBrightnessVisible()))))
                     ShowToast(verified == batch.Length ? "모니터 밝기" : "밝기 확인 필요", verified == batch.Length ? string.Join("  ·  ", batch.Select(c => { Card card; return cards.TryGetValue(c.Id, out card) ? "모니터 " + (Array.IndexOf(monitors, card.Monitor) + 1) + "  " + card.Monitor.Percent + "%" : ""; })) : "설정에서 연결 상태를 확인하세요.");
             }
             finally {

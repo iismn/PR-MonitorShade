@@ -14,8 +14,8 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyTitle(MonitorShade.Program.ProductName)]
 [assembly: System.Reflection.AssemblyProduct(MonitorShade.Program.ProductName)]
-[assembly: System.Reflection.AssemblyVersion("1.20.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.20.4.0")]
+[assembly: System.Reflection.AssemblyVersion("1.20.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.20.5.0")]
 
 namespace MonitorShade
 {

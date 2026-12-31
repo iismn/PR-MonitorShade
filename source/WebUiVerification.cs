@@ -274,6 +274,10 @@ namespace MonitorShade
                     await VerifyRedesign(core, path, check);
                     await VerifyHelpMotion(form, core, check);
                     await CaptureDesignReview(form, core, path, check);
+                    form.VerifyTrayBrightness((ok, name) => {
+                        if (!ok) throw new Exception("FAIL: " + name);
+                        report.Add("PASS: " + name);
+                    });
                     report.Add("INFO: No DDC writes, hotkey registrations or preferences changes in preview mode");
                     result = 0;
                 } catch (Exception e) { report.Add(e.ToString()); }

@@ -100,7 +100,7 @@
   "포인터가 있는 화면에는 자동으로 검은 화면을 띄우지 않습니다. 화면 공유에는 가려진 내용이 보일 수 있고, DRM 영상과 독점 전체 화면에서는 변화 감지가 제한됩니다.": "Automatic cover skips the monitor under the pointer. Screen sharing may reveal covered content. DRM video and exclusive full-screen apps can limit change detection.",
   "밝기와 동기화": "Brightness and sync",
   "DDC/CI로 각 모니터의 밝기를 조절합니다. 밝기 동기화를 켜면 선택된 모니터에 같은 값이 적용됩니다.": "Adjusts each monitor through DDC/CI. Brightness sync applies the same value to the selected monitors.",
-  "슬라이더, 방향키, 휠 또는 +/−로 조절하세요. 큰 밝기 숫자를 누르면 값을 직접 입력할 수 있습니다.": "Use the slider, arrow keys, wheel, or +/−. Select the large brightness value to enter a number.",
+  "작업 표시줄의 앱 아이콘을 한 번 클릭하면 빠른 밝기 조절이 열립니다. 설정 창에서는 큰 밝기 숫자를 눌러 값을 직접 입력할 수 있습니다.": "Click the app's tray icon once to open the brightness panel. In Settings, select the large brightness value to enter a number.",
   "기본 단축키": "Default shortcuts",
   "오른쪽 Alt + F2 / F3으로 밝기를 내리거나 올립니다. 키보드의 밝기 키는 Windows가 밝기 값을 제공하면 그 값에 맞추고, 그 외에는 설정한 간격으로 조절합니다.": "Right Alt + F2 / F3 lowers or raises brightness. Dedicated brightness keys follow the Windows brightness level when available and use the configured step otherwise.",
   "모니터 메뉴에서 DDC/CI를 켜세요. HDR과 일부 화면 모드가 밝기 조절을 제한할 수 있습니다. 오른쪽 Alt가 한/영 키로 동작하면 단축키에서 보조키를 바꾸세요.": "Enable DDC/CI in the monitor menu. HDR and some display modes can limit brightness control. If Right Alt switches languages, choose another modifier in Shortcuts.",

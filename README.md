@@ -11,7 +11,7 @@
 
 **Download 1.18.17 · Windows 10 / 11 · x64**
 
-**Source 1.20.4 · Display Manager.**
+**Source 1.20.5 · Display Manager.**
 
 [Release notes](https://github.com/iismn/PR-MonitorShade/releases/tag/v1.18.17) · [User guide](docs/user-guide.md) · [Issues](https://github.com/iismn/PR-MonitorShade/issues)
 
